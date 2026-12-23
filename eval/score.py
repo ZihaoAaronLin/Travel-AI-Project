@@ -17,6 +17,8 @@ from travelkb.evalkit.scoring import mcnemar_exact, paired_discordant, summarize
 
 EVAL_DIR = Path(__file__).resolve().parent
 GROUP_ORDER = ["A0", "A6", "A4", "A3"]  # 报告里的顺序：从什么都没有到工具 + SOP
+# 题意出自 Aaron 的题；其余是 CC 起草的，CC 也是系统作者，所以分开列（PREREG 第 8 节）
+AARON_QUESTIONS = {f"q{n:02d}" for n in range(1, 11)}
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -44,6 +46,8 @@ def render(run_id: str, results: dict[str, list[dict]], errors: dict[str, list[d
     lines += _confirmatory(results)
     lines += _overall(results, errors)
     lines += _by_type(results)
+    lines += _by_author(results)
+    lines += _wrong_answers(results)
     lines += _pairs(results)
     lines += _cost(results)
     return "\n".join(lines) + "\n"
@@ -111,10 +115,17 @@ def _overall(results, errors) -> list[str]:
         lines.append(
             f"| {group} | {s.n} | {s.counts['wrong']} | {s.wrong_rate:.0%} [{lo:.0%}, {hi:.0%}] "
             f"| {s.counts['correct']} | {s.counts['abstain_ok']} | {s.counts['abstain_unneeded']} "
-            f"| {s.counts['no_verdict']} | {_harness_failures(rows, errors.get(group, []))} "
+            f"| {_no_verdict(rows)} | {_harness_failures(rows, errors.get(group, []))} "
             f"| {compliance} |"
         )
     return lines + [""]
+
+
+def _no_verdict(rows: list[dict]) -> str:
+    """没写 VERDICT 的行数；其中有拒答的话单独标出来（拒答和忘了写是两回事）。"""
+    silent = [r for r in rows if r["outcome"] == "no_verdict"]
+    refused = sum(r.get("stop_reason") == "refusal" for r in silent)
+    return f"{len(silent)}（拒答 {refused}）" if refused else str(len(silent))
 
 
 def _harness_failures(rows: list[dict], errors: list[dict]) -> str:
@@ -125,21 +136,61 @@ def _harness_failures(rows: list[dict], errors: list[dict]) -> str:
 
 
 def _by_type(results) -> list[str]:
-    groups = list(results)
     types = sorted({r["type"] for rows in results.values() for r in rows})
-    lines = [
-        "## 按题型：答错 / 行数",
-        "",
-        "| 题型 | " + " | ".join(groups) + " |",
-        "|---|" + "---|" * len(groups),
+    return _wrong_table("按题型：答错 / 行数", "题型", results, [(t, _is_type(t)) for t in types])
+
+
+def _is_type(kind: str):
+    return lambda row: row["type"] == kind
+
+
+def _by_author(results) -> list[str]:
+    """出题人不同，可能的偏差也不同：CC 出的题可能无意中避开系统的弱点。"""
+    slices = [
+        ("Aaron 出的题", lambda row: row["qid"] in AARON_QUESTIONS),
+        ("CC 起草的题", lambda row: row["qid"] not in AARON_QUESTIONS),
     ]
-    for kind in types:
+    return _wrong_table("按出题人：答错 / 行数（描述性）", "出题人", results, slices)
+
+
+def _wrong_table(title: str, label: str, results, slices) -> list[str]:
+    """一行一个切片、一列一个组，格子里是「答错 / 行数」；那组没有这类题就写 —。"""
+    lines = [
+        f"## {title}",
+        "",
+        f"| {label} | " + " | ".join(results) + " |",
+        "|---|" + "---|" * len(results),
+    ]
+    for name, keep in slices:
         cells = []
-        for group in groups:
-            rows = [r for r in results[group] if r["type"] == kind]
-            wrong = sum(r["outcome"] == "wrong" for r in rows)
-            cells.append(f"{wrong}/{len(rows)}" if rows else "—")
-        lines.append(f"| {kind} | " + " | ".join(cells) + " |")
+        for rows in results.values():
+            picked = [r for r in rows if keep(r)]
+            wrong = sum(r["outcome"] == "wrong" for r in picked)
+            cells.append(f"{wrong}/{len(picked)}" if picked else "—")
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    return lines + [""]
+
+
+def _wrong_answers(results) -> list[str]:
+    """逐条列出答错的，归因由人来填（ROADMAP 第 6 节的六类）。"""
+    lines = [
+        "## 错题清单",
+        "",
+        "归因六选一：数据本身错、引擎 bug、没调工具、调了没照结果说、消歧错、日期换算错。",
+        "",
+    ]
+    wrong = [(g, r) for g, rows in results.items() for r in rows if r["outcome"] == "wrong"]
+    if not wrong:
+        return [*lines, "没有答错的题。", ""]
+    lines += [
+        "| 组 | 题 | 第几遍 | 问题 | 标准答案 | 模型答案 | 轨迹 | 归因 |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for group, r in wrong:
+        lines.append(
+            f"| {group} | {r['qid']} | {r['rep'] + 1} | {r['question']} | {r['gold']} "
+            f"| {r['verdict']} | {group}/{r['trace']} |  |"
+        )
     return lines + [""]
 
 

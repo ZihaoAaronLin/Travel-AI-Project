@@ -20,6 +20,7 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from travelkb.core.loader import load_pois
+from travelkb.core.validate import days_left
 from travelkb.desktop import SERVER_NAME, merge_config, read_config, server_entry, write_config
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
@@ -111,16 +112,16 @@ async def _ask_server(params: StdioServerParameters, log) -> tuple[set[str], str
 
 def _report_data() -> None:
     today = dt.date.today()
-    pois = [poi for poi in load_pois(PROJECT_DIR / "data" / "pois") if poi.rules]
-    ends = [max(rule.valid[1] for rule in poi.rules) for poi in pois]
-    alive = [end for end in ends if end >= today]
+    days = [days_left(poi, today) for poi in load_pois(PROJECT_DIR / "data" / "pois")]
+    alive = [d for d in days if d is not None and d >= 0]  # None 是官网没写时间的，本来就答不了
     if not alive:
         print("! 数据：全部过期，现在问什么都会答「无法核验」。需要重新核验官网")
         return
-    left = (max(alive) - today).days
+    left = max(alive)
+    last_day = today + dt.timedelta(days=left)
     mark, hint = ("!", "，快到期了，该重新核验官网") if left <= EXPIRY_WARNING_DAYS else ("✓", "")
     print(
-        f"{mark} 数据：{len(alive)} 个景点还在有效期内，最晚用到 {max(alive)}，还剩 {left} 天{hint}"
+        f"{mark} 数据：{len(alive)} 个景点还在有效期内，最晚用到 {last_day}，还剩 {left} 天{hint}"
     )
 
 

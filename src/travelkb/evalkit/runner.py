@@ -144,6 +144,7 @@ def _row(group, question, rep, t, attempts, trace) -> dict:
         "tool_calls": t.tool_calls,
         "tool_compliant": tool_compliant(t.tool_calls, expected),
         "model": t.model,
+        "stop_reason": t.stop_reason,
         "num_turns": t.num_turns,
         "usage": t.usage,
         "cost_usd": t.cost_usd,

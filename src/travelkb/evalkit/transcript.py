@@ -33,6 +33,7 @@ class Transcript:
     cost_usd: float | None = None
     duration_ms: int | None = None
     usage: dict | None = None
+    stop_reason: str | None = None  # 正常结束是 end_turn；模型拒答是 refusal
     error: TranscriptError | None = None
 
 
@@ -74,6 +75,7 @@ def parse_transcript(events: Sequence[dict]) -> Transcript:
         t.cost_usd = result.get("total_cost_usd")
         t.duration_ms = result.get("duration_ms")
         t.usage = result.get("usage")
+        t.stop_reason = result.get("stop_reason")
         subtype = result.get("subtype")
         if subtype == "error_max_turns":
             t.error = "max_turns"

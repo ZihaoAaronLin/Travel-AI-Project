@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from travelkb.core.models import WEEKDAYS, Poi, Rule
-from travelkb.core.resolve import match_keys
+from travelkb.core.resolve import match_keys, normalize
 
 # 数据的信任窗口：核验日起这么多天（ROADMAP 第 7 节「有效期取法」）
 TRUST_DAYS = 90
@@ -141,21 +141,49 @@ def _days_spanned(rules: Sequence[Rule]) -> Iterator[dt.date]:
 
 
 def _alias_collisions(pois: Sequence[Poi]) -> list[Issue]:
-    """同一个名字指向多个景点：resolve_poi 会返回 AMBIGUOUS。每组都应该有对应的金标准。"""
-    owners = defaultdict(set)
-    for poi in pois:
-        for key in match_keys(poi):
-            owners[key].add(poi.id)
+    """同一个名字指向多个景点：resolve_poi 会返回 AMBIGUOUS。"""
     return [
         Issue(
             level="info",
             code="ALIAS_COLLISION",
             poi_id=None,
-            message=f"「{key}」同时指向 {', '.join(sorted(ids))}",
+            message=f"「{key}」同时指向 {', '.join(ids)}",
         )
-        for key, ids in sorted(owners.items())
-        if len(ids) > 1
+        for key, ids in _shared_names(pois)
     ]
+
+
+def _shared_names(pois: Sequence[Poi]) -> list[tuple[str, tuple[str, ...]]]:
+    """[(统一写法后的叫法, (用这个叫法的景点 id, …))]，只留两个以上景点共用的。"""
+    owners = defaultdict(set)
+    for poi in pois:
+        for key in match_keys(poi):
+            owners[key].add(poi.id)
+    return [(key, tuple(sorted(ids))) for key, ids in sorted(owners.items()) if len(ids) > 1]
+
+
+# ---- 日常维护：不影响对错，但不看就会在某一天突然不能用 ----
+
+
+def same_name_groups(pois: Sequence[Poi]) -> dict[tuple[str, ...], list[str]]:
+    """同名的组。同一组景点可能共用好几个叫法（圣史蒂芬大教堂 / 圣伊什特万大教堂），合并成一组。"""
+    groups = defaultdict(list)
+    for key, ids in _shared_names(pois):
+        groups[ids].append(key)
+    return dict(groups)
+
+
+def groups_without_case(pois: Sequence[Poi], queries: Sequence[str]) -> list[tuple[str, ...]]:
+    """还没有金标准的同名组。查过这一组的任何一个共用叫法，就算有。"""
+    asked = {normalize(query) for query in queries}
+    return sorted(ids for ids, names in same_name_groups(pois).items() if not asked & set(names))
+
+
+def days_left(poi: Poi, today: dt.date) -> int | None:
+    """数据还能用几天：看最后一条规则到哪天。过期是负数；没有规则的本来就答 UNKNOWN，返回 None。"""
+    if not poi.rules:
+        return None
+    return (max(rule.valid[1] for rule in poi.rules) - today).days
 
 
 def _issue(level: Literal["error", "warning", "info"], code: str, poi: Poi, message: str) -> Issue:
