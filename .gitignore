@@ -13,3 +13,6 @@ eval/groups/mcp*.json
 
 # macOS
 .DS_Store
+
+# 个人的旅行笔记：仓库是公开的，默认不进 git
+notes/

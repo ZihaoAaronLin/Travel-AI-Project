@@ -19,7 +19,7 @@ from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from mcp.server import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
@@ -27,6 +27,7 @@ from travelkb.core.hours import Caveat, OpenResult
 from travelkb.core.hours import is_open as judge_opening
 from travelkb.core.loader import load_city_names, load_pois
 from travelkb.core.models import Poi
+from travelkb.core.notes import Note, NoteHit, NoteIndex, load_notes
 from travelkb.core.plan import DayPlanReport, FindOpenResult, PlanIssue, PlanWarning, Stop
 from travelkb.core.plan import check_day_plan as check_plan
 from travelkb.core.plan import find_open_pois as find_open
@@ -43,6 +44,7 @@ SERVER_VERSION = version("travel-kb")
 # src/travelkb/server.py → 往上两级是项目根目录
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "pois"
 CITIES_FILE = DATA_DIR.parent / "cities.yaml"
+NOTES_DIR = DATA_DIR.parents[1] / "notes"
 
 READ_ONLY = ToolAnnotations(read_only_hint=True)
 
@@ -56,6 +58,8 @@ Clock = Callable[[], dt.datetime]
 TODAY_ENV = "TRAVELKB_TODAY"
 # 评测 A2 组用：设成 1 才注册 query_kb / describe_schema
 SQL_ENV = "TRAVELKB_ENABLE_SQL"
+# 经验笔记放在哪。没设就用项目里的 notes/；设成空串是关掉（评测用，工具清单要和评测规则一致）
+NOTES_ENV = "TRAVELKB_NOTES_DIR"
 
 
 def utc_now() -> dt.datetime:
@@ -70,6 +74,19 @@ def sql_kb_from_env(env: Mapping[str, str], db_path: Path) -> ReadOnlyKB | None:
     if value != "1":
         raise ValueError(f"{SQL_ENV} 只能是 1（开）或 0（关），收到 {value!r}")
     return ReadOnlyKB(db_path)  # 库文件不存在就在这里报错，server 起不来
+
+
+def notes_from_env(env: Mapping[str, str], default_dir: Path) -> list[Note]:
+    """读 TRAVELKB_NOTES_DIR。指到不存在的目录就报错，不能悄悄当成「没有笔记」。"""
+    value = env.get(NOTES_ENV)
+    if value is None:
+        return load_notes(default_dir)
+    if value == "":
+        return []
+    directory = Path(value).expanduser()
+    if not directory.is_dir():
+        raise ValueError(f"{NOTES_ENV} 指向的目录不存在：{directory}")
+    return load_notes(directory)
 
 
 def today_from_env(env: Mapping[str, str]) -> dt.date | None:
@@ -175,18 +192,39 @@ class SchemaOutput(BaseModel):
     tables: list[TableSchema]
 
 
+class NoteOutput(BaseModel):
+    note_id: str
+    title: str
+    text: str = Field(description="短笔记是全文；长笔记是命中处附近的一段，见 truncated")
+    truncated: bool
+    city: str | None = Field(description="null 表示不限城市")
+    poi_ids: list[str]
+    category: str
+    source: str = Field(description="这条经验怎么来的")
+    updated: str = Field(description="记录日期 YYYY-MM-DD，越早越可能过时")
+    uri: str
+
+
+class NotesOutput(BaseModel):
+    total: int = Field(description="符合条件的总数；比 notes 的条数多，说明还有没列出来的")
+    notes: list[NoteOutput]
+    reminder: str
+
+
 def build_server(
     pois: Sequence[Poi],
     clock: Clock = utc_now,
     today: dt.date | None = None,
     city_names: Mapping[str, Sequence[str]] | None = None,
     sql_kb: ReadOnlyKB | None = None,
+    notes: Sequence[Note] = (),
 ) -> MCPServer:
     """用给定的景点数据和时钟组装 server。测试传假数据和固定时钟，正式运行传 data/pois/。
 
     today 只给评测用：给了，三个工具的「今天」（缺省日期 + 判断过期）都是它，不再看时钟。
     city_names 是城市的其他叫法（data/cities.yaml），resolve_poi 回退时用。
     sql_kb 只给评测 A2 组：给了才注册 query_kb / describe_schema。
+    notes 是经验笔记：有才注册 search_notes，不给模型一个永远查不到东西的工具。
     """
     pois = list(pois)
     city_names = dict(city_names or {})
@@ -343,7 +381,58 @@ def build_server(
 
     if sql_kb is not None:
         _register_sql_tools(mcp, sql_kb)
+    if notes:
+        _register_notes(mcp, notes)
     return mcp
+
+
+def _register_notes(mcp: MCPServer, notes: Sequence[Note]) -> None:
+    """工具由模型决定调用，资源要人在宿主里手动选中。查笔记靠工具，资源只用来打开整条。"""
+    index = NoteIndex(notes)
+    by_id = {note.id: note for note in notes}
+
+    @mcp.tool(annotations=READ_ONLY)
+    def search_notes(
+        query: Annotated[str, Field(description="关键词，多个词用空格隔开，如「地铁 罚款」")],
+        city: Annotated[
+            str | None, Field(description="城市英文名，如 Vienna；不限城市的笔记总会带上")
+        ] = None,
+        poi_id: Annotated[
+            str | None, Field(description="只看和这个景点有关的，来自 resolve_poi")
+        ] = None,
+        category: Annotated[str | None, Field(description="笔记的分类，如 交通、支付")] = None,
+        limit: Annotated[int, Field(ge=1, le=20, description="最多返回几条")] = 5,
+    ) -> NotesOutput:
+        """查用户自己的旅行笔记：买票、支付、预约、避坑这类经验。
+
+        这些是个人经验，不是官方信息，也没人核验。引用时说明「这是你的笔记」和记录日期。
+        景点开不开、几点最后入场一律用 is_open 查，不能拿笔记里的时间回答。
+
+        按关键词匹配，不懂近义词：没查到就换个说法再试（地铁 / U-Bahn / 公交），
+        还没有就说笔记里没写。
+        """
+        try:
+            found = index.search(query, city, poi_id, category, limit)
+        except ValueError as err:
+            raise ToolError(str(err)) from err
+        logger.info("search_notes %r -> %d of %d", query, len(found.hits), found.total)
+        return NotesOutput(
+            total=found.total,
+            notes=[_note_output(hit) for hit in found.hits],
+            reminder="以上是个人经验，可能已经过时。开放时间以 is_open 为准。",
+        )
+
+    @mcp.resource("note://{note_id}", name="经验笔记", mime_type="text/markdown")
+    def read_note(note_id: str) -> str:
+        """一条完整的经验笔记。"""
+        note = by_id.get(note_id)
+        if note is None:
+            raise ResourceNotFoundError(f"没有这条笔记：{note_id}")
+        where = note.city or "不限城市"
+        return (
+            f"# {note.title}\n\n{note.body}\n\n"
+            f"（{where} · {note.category} · {note.source} · 记录于 {note.updated.isoformat()}）\n"
+        )
 
 
 def _register_sql_tools(mcp: MCPServer, kb: ReadOnlyKB) -> None:
@@ -464,6 +553,22 @@ def _plan_output(report: DayPlanReport) -> DayPlanOutput:
     )
 
 
+def _note_output(hit: NoteHit) -> NoteOutput:
+    note = hit.note
+    return NoteOutput(
+        note_id=note.id,
+        title=note.title,
+        text=hit.text,
+        truncated=hit.truncated,
+        city=note.city,
+        poi_ids=note.poi_ids,
+        category=note.category,
+        source=note.source,
+        updated=note.updated.isoformat(),
+        uri=f"note://{note.id}",
+    )
+
+
 def _find_output(result: FindOpenResult) -> FindOpenOutput:
     hits = [
         OpenHitOutput(
@@ -495,6 +600,7 @@ mcp = build_server(
     today=today_from_env(os.environ),
     city_names=load_city_names(CITIES_FILE),
     sql_kb=sql_kb_from_env(os.environ, DEFAULT_DB_PATH),
+    notes=notes_from_env(os.environ, NOTES_DIR),
 )
 
 

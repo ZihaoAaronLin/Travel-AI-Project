@@ -47,5 +47,6 @@
 | 整体路线 | `docs/ROADMAP.md` |
 | 贴进 Claude Desktop 的使用说明 | `docs/SOP.md` |
 | 景点数据，核对过才会生效 | `data/pois/` |
+| 个人旅行笔记，只留在本机，不进 git | `notes/` |
 | 查询和判定的代码 | `src/travelkb/` |
 | 评测规则、题目、结果 | `eval/` |

@@ -11,11 +11,13 @@ from pathlib import Path
 import yaml
 
 from travelkb.core.loader import load_pois
+from travelkb.core.notes import load_notes, validate_notes
 from travelkb.core.validate import days_left, groups_without_case, validate_pois
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "pois"
 GOLDEN = ROOT / "tests" / "golden" / "cases.yaml"
+NOTES_DIR = ROOT / "notes"
 
 
 def main(argv: list[str]) -> int:
@@ -33,7 +35,8 @@ def main(argv: list[str]) -> int:
     print(f"\n{len(pois)} 个景点：{summary}")
     _print_expiry(pois)
     _print_missing_cases(pois)
-    return 1 if counts["error"] else 0
+    note_errors = _print_notes(pois)
+    return 1 if counts["error"] or note_errors else 0
 
 
 def _print_expiry(pois) -> None:
@@ -52,6 +55,18 @@ def _print_expiry(pois) -> None:
 
 def _when(days: int) -> str:
     return "今天" if days == 0 else f" {days} 天后"
+
+
+def _print_notes(pois) -> int:
+    """经验笔记的问题；返回 error 的条数。没有笔记就什么都不打印。"""
+    notes = load_notes(NOTES_DIR)
+    if not notes:
+        return 0
+    issues = validate_notes(notes, pois)
+    for issue in issues:
+        print(f"[{issue.level:7}] 笔记 {issue.note_id}：{issue.message}")
+    print(f"{len(notes)} 条经验笔记，{len(issues)} 处要看")
+    return sum(issue.level == "error" for issue in issues)
 
 
 def _print_missing_cases(pois) -> None:

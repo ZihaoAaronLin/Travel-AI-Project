@@ -111,11 +111,6 @@ def _preflight(groups: list[GroupConfig], questions: list[Question]) -> list[str
     if any(g.mcp_config for g in groups):
         if shutil.which("uv") is None:
             problems.append("PATH 里找不到 uv（有工具的组要用它启动 travelkb）")
-        if _today_env_name() is None:
-            problems.append(
-                "server 还不支持 TRAVELKB_TODAY（测试等 Aaron 审）：不钉住今天，"
-                "A3 / A4 会带着 STALE 提醒作答，结果不可比。先只跑 A0、A6"
-            )
 
     for group in groups:
         prompt = EVAL_DIR / group.system_prompt
@@ -124,15 +119,6 @@ def _preflight(groups: list[GroupConfig], questions: list[Question]) -> list[str
         elif DRAFT_MARKER in prompt.read_text(encoding="utf-8"):
             problems.append(f"{group.name} 的系统提示还是草稿：{prompt}（换成 Project 指令原文）")
     return problems
-
-
-def _today_env_name() -> str | None:
-    # 名字只在 server 里定义一次；server 还没实现时 import 失败，正好用来拦住 A3 / A4
-    try:
-        from travelkb.server import TODAY_ENV
-    except ImportError:
-        return None
-    return TODAY_ENV
 
 
 def _for_today(group: GroupConfig, today: dt.date) -> GroupConfig:
@@ -145,13 +131,17 @@ def _for_today(group: GroupConfig, today: dt.date) -> GroupConfig:
 
 
 def _write_mcp_config(path: Path, today: dt.date) -> None:
+    # 用到时才 import：import server 会读全部数据，只跑 A0 / A6 时用不着
+    from travelkb.server import NOTES_ENV, TODAY_ENV
+
     # 绝对路径：claude 在空的临时目录里启动，相对路径找不到项目
     config = {
         "mcpServers": {
             "travelkb": {
                 "command": shutil.which("uv"),
                 "args": ["--directory", str(PROJECT_DIR), "run", "travelkb-server"],
-                "env": {_today_env_name(): today.isoformat()},
+                # 笔记关掉：评测规则写明了工具组只有四个查询工具
+                "env": {TODAY_ENV: today.isoformat(), NOTES_ENV: ""},
             }
         }
     }
