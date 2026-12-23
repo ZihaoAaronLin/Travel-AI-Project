@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from travelkb.evalkit.analysis import H5_TYPES
 from travelkb.evalkit.questions import load_questions
 
 EVAL = Path(__file__).resolve().parents[2] / "eval"
@@ -53,6 +54,13 @@ def test_bank_has_thirty_unique_questions(bank):
 
     assert ids == [f"q{n:02d}" for n in range(1, 31)]
     assert not [text for text, n in Counter(q["question"] for q in entries(bank)).items() if n > 1]
+
+
+def test_h5_covers_as_many_questions_as_prereg_says():
+    # 题型是手写的字符串：写错一个字母，那道题就会悄悄退出和联网组的比较
+    types = [q["type"] for q in entries("questions-2027-01.yaml")]
+
+    assert sum(t in H5_TYPES for t in types) == 20
 
 
 def test_unanswered_bank_cannot_be_run():

@@ -11,12 +11,15 @@ from typing import Literal
 from travelkb.evalkit.scoring import mcnemar_exact
 
 ALPHA = 0.05
+# 答案取决于官网细则的题型，不是一句「每天几点到几点」
 H5_TYPES = (
     "season_boundary",
     "monthly_rule",
     "exception_closed",
     "exception_changed_hours",
     "same_name_in_city",
+    "late_night",
+    "after_last_entry",
 )
 PILOT_TUNED = ("q01", "q02", "q03", "q04")  # 试跑时用来改过 SOP 的题，另做一次去掉它们的分析
 

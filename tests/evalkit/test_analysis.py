@@ -128,6 +128,8 @@ def test_hypotheses_match_prereg():
         "exception_closed",
         "exception_changed_hours",
         "same_name_in_city",
+        "late_night",
+        "after_last_entry",
     }
     assert set(PILOT_TUNED) == {"q01", "q02", "q03", "q04"}
 
