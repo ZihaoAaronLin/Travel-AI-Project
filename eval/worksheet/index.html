@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>一月核验单</title>
-<meta name="claude:search" content="景点开放时间的核验工作单，按官网分成 17 张卡片。在每张卡片里打开官网、粘贴开放时间原文、回答几道能不能去的题、留下网页存档链接，进度和内容自动保存。蓝色搪瓷门牌的样子，顶部一排挂牌显示哪些已经核完。也可以叫核对清单、打卡表。">
+<meta name="claude:search" content="景点开放时间的核验工作单，按官网分成 18 张卡片。在每张卡片里打开官网、粘贴开放时间原文、回答几道能不能去的题、留下网页存档链接，进度和内容自动保存。蓝色搪瓷门牌的样子，顶部一排挂牌显示哪些已经核完。也可以叫核对清单、打卡表。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;900&display=swap">
@@ -481,8 +481,8 @@ fieldset.q legend+*{clear:both}
   {
    "id": "mucha",
    "city": "布拉格",
-   "short": "穆夏美术馆",
-   "name": "穆夏美术馆",
+   "short": "穆夏 Savarin",
+   "name": "穆夏美术馆，Savarin 宫那家",
    "links": [
     {
      "url": "https://mucha.eu/en",
@@ -490,14 +490,38 @@ fieldset.q legend+*{clear:both}
     }
    ],
    "look": [
-    "把地址也抄下来，上次没写它在哪个城市",
+    "布拉格有两家穆夏博物馆，把官方名称和地址也抄下来",
     "复活节有没有特别安排"
    ],
    "questions": [
     {
-     "key": "q19",
+     "key": "q19-savarin",
      "of": "q19",
-     "text": "复活节那个周一（3 月 29 日）去布拉格的穆夏美术馆，开门吗？"
+     "text": "3 月 29 日（复活节周一），Savarin 宫这家开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "mucha-panska",
+   "city": "布拉格",
+   "short": "穆夏 Panská",
+   "name": "穆夏博物馆，Panská 街那家",
+   "links": [
+    {
+     "url": "https://www.mucha.cz/en",
+     "label": ""
+    }
+   ],
+   "look": [
+    "网址是 CC 搜到的，先看页面上的地址是不是 Panská 街",
+    "官方名称也抄下来",
+    "复活节有没有特别安排"
+   ],
+   "questions": [
+    {
+     "key": "q19-panska",
+     "of": "q19",
+     "text": "3 月 29 日（复活节周一），Panská 街这家开门吗？"
     }
    ]
   },
@@ -513,6 +537,7 @@ fieldset.q legend+*{clear:both}
     }
    ],
    "look": [
+    "每天的时间不一定相同，整张表都抄",
     "表格标题写着 entry times：这些是开放时间，还是最晚的入场时间",
     "节假日有没有特别安排"
    ],
@@ -520,7 +545,7 @@ fieldset.q legend+*{clear:both}
     {
      "key": "q14",
      "of": "q14",
-     "text": "2 月 8 日（周一）去米兰二十世纪博物馆，开门吗？"
+     "text": "2 月 13 日（周六）晚上八点半到米兰二十世纪博物馆，还开着吗？"
     }
    ]
   },
@@ -536,13 +561,14 @@ fieldset.q legend+*{clear:both}
     }
    ],
    "look": [
+    "关门时间和最后入场时间分开记",
     "复活节有没有特别安排"
    ],
    "questions": [
     {
      "key": "q12",
      "of": "q12",
-     "text": "2 月 10 日（周三）去米兰的布雷拉画廊，几点开门？"
+     "text": "2 月 10 日（周三）傍晚六点半到米兰的布雷拉画廊，还能进吗？"
     },
     {
      "key": "q20",
@@ -563,15 +589,15 @@ fieldset.q legend+*{clear:both}
     }
    ],
    "look": [
-    "周五开到晚上：周五的最后入场是几点，上次没写",
+    "每天的关门时间和最后入场时间都要抄，看清最后入场管的是哪几天",
     "闭馆日要抄全"
    ],
    "questions": [
     {
      "key": "q13",
      "of": "q13",
-     "text": "下周二想去巴黎的橘园美术馆，开门吗？",
-     "hint": "按 1 月 12 日那个周二答"
+     "text": "下周五晚上七点到巴黎的橘园美术馆，还开着吗？",
+     "hint": "按 1 月 15 日那个周五答"
     }
    ]
   },
@@ -602,7 +628,7 @@ fieldset.q legend+*{clear:both}
     {
      "key": "q11",
      "of": "q11",
-     "text": "下周三去巴黎卢浮宫，开门吗？几点关门？",
+     "text": "下周三晚上八点到巴黎卢浮宫，还开着吗？",
      "hint": "按 1 月 13 日那个周三答"
     },
     {

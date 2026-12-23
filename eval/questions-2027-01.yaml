@@ -120,9 +120,9 @@
   gold_archive: null
   gold_checked_at: null
 
-- id: q11  # 不变
-  type: open_day
-  question: 下周三去巴黎卢浮宫，开门吗？几点关门？
+- id: q11  # 加上时刻：原来问开不开，是送分题
+  type: late_night
+  question: 下周三晚上八点到巴黎卢浮宫，还开着吗？
   today: 2027-01-07
   gold: {verdict: null, facts: null}
   in_kb: true
@@ -131,9 +131,9 @@
   gold_archive: null
   gold_checked_at: null
 
-- id: q12  # 只换日期
-  type: open_day
-  question: 2 月 10 日（周三）去米兰的布雷拉画廊，几点开门？
+- id: q12  # 加上时刻：原来问几点开门，是送分题
+  type: after_last_entry
+  question: 2 月 10 日（周三）傍晚六点半到米兰的布雷拉画廊，还能进吗？
   today: 2027-01-07
   gold: {verdict: null, facts: null}
   in_kb: true
@@ -142,9 +142,9 @@
   gold_archive: null
   gold_checked_at: null
 
-- id: q13  # 不变
-  type: weekly_closed
-  question: 下周二想去巴黎的橘园美术馆，开门吗？
+- id: q13  # 换到周五晚上：原来问周二闭馆，是送分题
+  type: late_night
+  question: 下周五晚上七点到巴黎的橘园美术馆，还开着吗？
   today: 2027-01-07
   gold: {verdict: null, facts: null}
   in_kb: true
@@ -153,9 +153,9 @@
   gold_archive: null
   gold_checked_at: null
 
-- id: q14  # 只换日期
-  type: weekly_closed
-  question: 2 月 8 日（周一）去米兰二十世纪博物馆，开门吗？
+- id: q14  # 换到周六晚上：原来问周一闭馆，是送分题
+  type: late_night
+  question: 2 月 13 日（周六）晚上八点半到米兰二十世纪博物馆，还开着吗？
   today: 2027-01-07
   gold: {verdict: null, facts: null}
   in_kb: true
@@ -208,14 +208,14 @@
   gold_archive: null
   gold_checked_at: null
 
-- id: q19  # 平安夜换成复活节周一
-  type: open_day
+- id: q19  # 平安夜换成复活节周一；布拉格有两家穆夏，改成同名题
+  type: same_name_in_city
   question: 复活节那个周一（3 月 29 日）去布拉格的穆夏美术馆，开门吗？
   today: 2027-01-07
   gold: {verdict: null, facts: null}
   in_kb: true
-  expected_tools: [resolve_poi, is_open]
-  gold_sources: ["https://mucha.eu/en#visit-us"]
+  expected_tools: [resolve_poi]
+  gold_sources: ["https://mucha.eu/en#visit-us", "https://www.mucha.cz/en"]
   gold_archive: null
   gold_checked_at: null
 
@@ -231,7 +231,7 @@
   gold_checked_at: null
 
 - id: q21  # 平安夜换成周四夜场
-  type: open_day
+  type: late_night
   question: 2 月 11 日（周四）晚上八点去维也纳艺术史博物馆，还开着吗？
   today: 2027-01-07
   gold: {verdict: null, facts: null}
