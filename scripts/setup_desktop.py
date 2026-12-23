@@ -4,7 +4,7 @@
     uv run python scripts/setup_desktop.py --check   # 只检查，什么都不改
 
 依次做四件事：找到 uv，把 travelkb 写进 Desktop 的配置，按那份配置真的启动一次 server，
-报告数据到哪天过期。
+报告数据到哪天过期、读到几条笔记。
 目前只认 macOS 的配置位置；别的系统用 --config 指定配置文件。
 """
 
@@ -20,6 +20,7 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from travelkb.core.loader import load_pois
+from travelkb.core.notes import load_notes
 from travelkb.core.validate import days_left
 from travelkb.desktop import SERVER_NAME, merge_config, read_config, server_entry, write_config
 
@@ -47,6 +48,7 @@ def main(argv: list[str]) -> int:
         print(f"✗ {err}")
         return 1
     _report_data()
+    _report_notes()
     _report_claude_cli()
     if not connected:
         print("\n代码没问题，但还没接进 Desktop。去掉 --check 再跑一次就会接上。")
@@ -122,6 +124,13 @@ def _report_data() -> None:
     mark, hint = ("!", "，快到期了，该重新核验官网") if left <= EXPIRY_WARNING_DAYS else ("✓", "")
     print(
         f"{mark} 数据：{len(alive)} 个景点还在有效期内，最晚用到 {last_day}，还剩 {left} 天{hint}"
+    )
+
+
+def _report_notes() -> None:
+    count = len(load_notes(PROJECT_DIR / "notes"))
+    print(
+        f"✓ 经验笔记：{count} 条" if count else "- 经验笔记：没有。把 notes 文件夹放进项目里就能查"
     )
 
 

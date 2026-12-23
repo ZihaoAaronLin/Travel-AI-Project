@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from travelkb.core.loader import load_pois
+from travelkb.core.loader import load_city_names, load_pois
 from travelkb.core.notes import load_notes, validate_notes
 from travelkb.core.validate import days_left, groups_without_case, validate_pois
 
@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "pois"
 GOLDEN = ROOT / "tests" / "golden" / "cases.yaml"
 NOTES_DIR = ROOT / "notes"
+DRAFTS_DIR = ROOT / "data" / "drafts"
+CITIES_FILE = ROOT / "data" / "cities.yaml"
 
 
 def main(argv: list[str]) -> int:
@@ -62,7 +64,9 @@ def _print_notes(pois) -> int:
     notes = load_notes(NOTES_DIR)
     if not notes:
         return 0
-    issues = validate_notes(notes, pois)
+    # 笔记可以先关联还没核对的景点：id 定下来就不会变
+    known = [*pois, *load_pois(DRAFTS_DIR)] if DRAFTS_DIR.is_dir() else pois
+    issues = validate_notes(notes, known, cities=load_city_names(CITIES_FILE))
     for issue in issues:
         print(f"[{issue.level:7}] 笔记 {issue.note_id}：{issue.message}")
     print(f"{len(notes)} 条经验笔记，{len(issues)} 处要看")

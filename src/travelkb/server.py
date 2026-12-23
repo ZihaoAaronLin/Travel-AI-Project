@@ -382,30 +382,35 @@ def build_server(
     if sql_kb is not None:
         _register_sql_tools(mcp, sql_kb)
     if notes:
-        _register_notes(mcp, notes)
+        _register_notes(mcp, notes, city_names)
     return mcp
 
 
-def _register_notes(mcp: MCPServer, notes: Sequence[Note]) -> None:
+def _register_notes(
+    mcp: MCPServer, notes: Sequence[Note], city_names: Mapping[str, Sequence[str]]
+) -> None:
     """工具由模型决定调用，资源要人在宿主里手动选中。查笔记靠工具，资源只用来打开整条。"""
-    index = NoteIndex(notes)
+    index = NoteIndex(notes, city_names)
     by_id = {note.id: note for note in notes}
 
     @mcp.tool(annotations=READ_ONLY)
     def search_notes(
         query: Annotated[str, Field(description="关键词，多个词用空格隔开，如「地铁 罚款」")],
         city: Annotated[
-            str | None, Field(description="城市英文名，如 Vienna；不限城市的笔记总会带上")
+            str | None, Field(description="城市名，如 Vienna；不限城市的笔记总会带上")
         ] = None,
         poi_id: Annotated[
             str | None, Field(description="只看和这个景点有关的，来自 resolve_poi")
         ] = None,
-        category: Annotated[str | None, Field(description="笔记的分类，如 交通、支付")] = None,
+        category: Annotated[
+            str | None, Field(description=f"只看某一类，有：{'、'.join(index.categories)}")
+        ] = None,
         limit: Annotated[int, Field(ge=1, le=20, description="最多返回几条")] = 5,
     ) -> NotesOutput:
         """查用户自己的旅行笔记：买票、支付、预约、避坑这类经验。
 
-        这些是个人经验，不是官方信息，也没人核验。引用时说明「这是你的笔记」和记录日期。
+        这些是个人经验，不是官方信息，也没人核验；有的只是出发前查的资料，看 source。
+        引用时说明「这是你的笔记」和记录日期。
         景点开不开、几点最后入场一律用 is_open 查，不能拿笔记里的时间回答。
 
         按关键词匹配，不懂近义词：没查到就换个说法再试（地铁 / U-Bahn / 公交），
@@ -419,7 +424,8 @@ def _register_notes(mcp: MCPServer, notes: Sequence[Note]) -> None:
         return NotesOutput(
             total=found.total,
             notes=[_note_output(hit) for hit in found.hits],
-            reminder="以上是个人经验，可能已经过时。开放时间以 is_open 为准。",
+            reminder="以上是用户自己的笔记，没有核验过，可能已经过时；怎么来的看 source。"
+            "开放时间以 is_open 为准。",
         )
 
     @mcp.resource("note://{note_id}", name="经验笔记", mime_type="text/markdown")
