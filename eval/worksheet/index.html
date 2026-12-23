@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>一月核验单</title>
+<meta name="claude:search" content="景点开放时间的核验工作单，按官网分成 17 张卡片。在每张卡片里打开官网、粘贴开放时间原文、回答几道能不能去的题、留下网页存档链接，进度和内容自动保存。蓝色搪瓷门牌的样子，顶部一排挂牌显示哪些已经核完。也可以叫核对清单、打卡表。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1322);--ink:light-dark(#101418,#eef2f8);--soft:light-dark(#4a535e,#b3bfd0);--plate:light-dark(#0b47a1,#1c5bc4);--on:#fff;--line:light-dark(#101418,#7f93b3);--field:light-dark(#fff,#111d33);--tint:light-dark(#e9f0fb,#13233f);--red:light-dark(#c8102e,#ff7a83)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Overpass,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:auto;padding:0 20px}
+header{background:var(--plate);color:var(--on);padding:28px 0 32px}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 32px;align-items:end}
+.count{font-size:clamp(76px,17vw,168px);font-weight:900;line-height:.8;letter-spacing:-.04em;padding-top:.08em;font-variant-numeric:tabular-nums}
+.count small{font-size:.3em;font-weight:900;letter-spacing:0;margin-left:.15em}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:0 0 8px;font-weight:900}
+header p{margin:0;max-width:34em}
+.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:22px 12px;list-style:none;margin:34px 0 0;padding:0}
+.rack a{position:relative;display:block;min-height:44px;padding:7px 8px 6px;border:2px solid #fff;border-radius:7px;color:#fff;text-decoration:none;text-align:center;line-height:1.25;font-size:14px}
+.rack a::before,.rack a::after{content:"";position:absolute;bottom:100%;width:2px;height:13px;background:#fff}
+.rack a::before{left:26%;transform:rotate(24deg);transform-origin:bottom}.rack a::after{right:26%;transform:rotate(-24deg);transform-origin:bottom}
+.rack b{display:block;font-size:15px}
+.rack a[data-s=done]{background:#fff;color:#0b47a1}
+.rack a[data-s=part]{background:linear-gradient(#ffffff3d,#ffffff3d)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px;margin:28px 0 0;padding:0;list-style:none}
+.steps li{border-top:4px solid var(--ink);padding-top:10px}
+.steps b{display:block;font-size:20px;font-weight:900}
+.note{margin:24px 0 0;padding:14px 18px;border:2px solid var(--red);border-radius:8px}
+h2{font-size:32px;line-height:1.1;font-weight:900;margin:56px 0 18px}
+article{border:2px solid var(--plate);border-radius:12px;margin:0 0 28px;overflow:clip}
+.plate{position:relative;background:var(--plate);color:var(--on);padding:16px 40px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between}
+.plate::before,.plate::after{content:"";position:absolute;top:50%;width:11px;height:11px;margin-top:-5px;border-radius:50%;background:radial-gradient(#fff,#b9c6dc)}
+.plate::before{left:14px}.plate::after{right:14px}
+h3{margin:0;font-size:22px;line-height:1.25;font-weight:900}
+.state{font-size:15px}
+.body{padding:20px 22px 24px;display:grid;gap:22px}
+.go{display:flex;flex-wrap:wrap;gap:10px}
+a.btn,button{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:2px solid var(--plate);border-radius:8px;background:var(--plate);color:#fff;font:inherit;font-weight:600;line-height:1.3;text-decoration:none;cursor:pointer}
+a.line{background:none;color:var(--ink)}
+.look{margin:0;padding:12px 16px 12px 34px;background:var(--tint);border-radius:8px}
+.look li{margin:2px 0}
+label.t,legend{font-weight:900;font-size:17px;padding:0;margin:0 0 6px;display:block}
+textarea,input[type=text],input[type=url]{width:100%;font:inherit;color:var(--ink);background:var(--field);border:2px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:150px;resize:vertical}
+::placeholder{color:var(--soft);opacity:1}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:22px}
+fieldset.q{gap:8px;border-top:1px solid var(--line);padding-top:14px}
+fieldset.q legend{float:left;width:100%;font-weight:600}
+fieldset.q legend+*{clear:both}
+.hint{color:var(--soft);font-size:15px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick label{position:relative;display:inline-flex}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:inline-flex;align-items:center;min-height:44px;padding:6px 18px;border:2px solid var(--line);border-radius:8px}
+.pick input:checked+span{background:var(--plate);border-color:var(--plate);color:#fff;font-weight:600}
+.shot{display:flex;gap:10px;align-items:center;min-height:44px}
+.shot input{width:22px;height:22px;accent-color:var(--plate);flex:none}
+.arch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center}
+.foot{color:var(--soft);font-size:15px;margin:0}
+:is(a,button,textarea,input):focus-visible,.pick input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
+:disabled{opacity:.55}
+.end{border-top:4px solid var(--ink);margin:56px 0 72px;padding-top:18px;display:grid;gap:14px;justify-items:start}
+.end p{margin:0;max-width:40em}
+@media(min-width:1000px){.rack{grid-template-columns:repeat(9,minmax(0,1fr))}}
+@media(max-width:720px){.top{grid-template-columns:minmax(0,1fr);align-items:start}.steps{grid-template-columns:minmax(0,1fr);gap:18px}.rack{grid-template-columns:repeat(auto-fill,minmax(94px,1fr))}.arch{grid-template-columns:minmax(0,1fr)}.body{padding:18px 16px 22px}.plate{padding:14px 34px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div class="count" aria-live="polite"><span id="done">0</span><small id="total">/ 17</small></div>
+    <div><h1>一月核验单</h1><p>把每个官网打开一次，抄时间、答题、存档，一遍做完。填到一半关掉也没关系，会自动保存。</p></div>
+  </div>
+  <ul class="rack" id="rack"></ul>
+</div></header>
+<main class="wrap">
+  <ol class="steps">
+    <li><b>抄</b>整段复制开放时间，连节假日、临时调整、最后入场一起。</li>
+    <li><b>答</b>只看官网作答，别翻项目里的数据，这样答案才算独立。</li>
+    <li><b>存</b>给网页留一份存档，把得到的链接贴回来。</li>
+  </ol>
+  <p class="note" id="early" hidden>现在还早，1 月 4 日以后再填。填早了，90 天的有效期盖不到 4 月 1 日的换季，而且有些官网还没换成新一年的时间。</p>
+  <p class="note" id="offline" hidden>没连上存储，内容先存在这台电脑的浏览器里。填完点最下面的「复制全部」，贴给 Claude 就行。</p>
+  <fieldset id="form" disabled></fieldset>
+  <section class="end">
+    <h2 style="margin:0">都填完之后</h2>
+    <p>回到 Claude Code 说一声「核验单填好了」，剩下的整理和更新由 Claude 来做。</p>
+    <button type="button" id="copy">复制全部</button>
+    <p class="hint" id="copied" role="status">平时用不到这个按钮，存储连不上时才需要。</p>
+  </section>
+</main>
+<script type="application/json" id="sheet">
+{
+ "cities": [
+  "布达佩斯",
+  "维也纳",
+  "布拉格",
+  "米兰",
+  "巴黎"
+ ],
+ "options": [
+  {
+   "value": "OPEN",
+   "label": "能去"
+  },
+  {
+   "value": "CLOSED",
+   "label": "不能去"
+  },
+  {
+   "value": "UNKNOWN",
+   "label": "官网没写"
+  }
+ ],
+ "sites": [
+  {
+   "id": "parliament",
+   "city": "布达佩斯",
+   "short": "国会大厦",
+   "name": "国会大厦",
+   "links": [
+    {
+     "url": "https://www.parlament.hu/web/visitors/opening-hours",
+     "label": ""
+    }
+   ],
+   "look": [
+    "几个季节的时间都要抄",
+    "国庆日（3 月 15 日）和复活节怎么安排",
+    "有没有最后入场时间"
+   ],
+   "questions": [
+    {
+     "key": "q10",
+     "of": "q10",
+     "text": "3 月 31 日（周三）下午五点到布达佩斯国会大厦，还开着吗？"
+    },
+    {
+     "key": "q15",
+     "of": "q15",
+     "text": "4 月 1 日（周四）下午五点到布达佩斯国会大厦，还开着吗？"
+    }
+   ]
+  },
+  {
+   "id": "bastion",
+   "city": "布达佩斯",
+   "short": "渔人堡",
+   "name": "渔人堡和抹大拉塔",
+   "links": [
+    {
+     "url": "https://ticket.budavar.hu/en",
+     "label": ""
+    }
+   ],
+   "look": [
+    "时间在点开 Visit 之后的弹窗里",
+    "要新一年的时间，别抄成去年的",
+    "渔人堡观景台和 Mary Magdalene Tower 两处都要",
+    "收费时段以外能不能上去，免费区域几点开，页面有没有明说"
+   ],
+   "questions": [
+    {
+     "key": "q09",
+     "of": "q09",
+     "text": "2 月 4 日（周四）晚上八点半去布达佩斯渔人堡的收费观景台，能上去吗？"
+    }
+   ]
+  },
+  {
+   "id": "mng",
+   "city": "布达佩斯",
+   "short": "国家美术馆",
+   "name": "匈牙利国家美术馆",
+   "links": [
+    {
+     "url": "https://en.mng.hu",
+     "label": ""
+    }
+   ],
+   "look": [
+    "时间在弹窗里",
+    "有没有 Changed opening hours 之类的临时调整"
+   ],
+   "questions": [
+    {
+     "key": "q06",
+     "of": "q06",
+     "text": "2 月 3 日（周三）下午五点半到匈牙利国家美术馆，还能进吗？"
+    },
+    {
+     "key": "q04-mng",
+     "of": "q04",
+     "text": "匈牙利国家美术馆平常一周里，哪几天开门？",
+     "kind": "text"
+    }
+   ]
+  },
+  {
+   "id": "mfab",
+   "city": "布达佩斯",
+   "short": "布达佩斯美术馆",
+   "name": "布达佩斯美术馆",
+   "links": [
+    {
+     "url": "https://www.mfab.hu",
+     "label": ""
+    }
+   ],
+   "look": [
+    "时间在弹窗里",
+    "有没有 Changed opening hours 之类的临时调整"
+   ],
+   "questions": [
+    {
+     "key": "q01",
+     "of": "q01",
+     "text": "2 月 2 日（周二）去布达佩斯美术馆，开门吗？几点到几点？"
+    },
+    {
+     "key": "q02",
+     "of": "q02",
+     "text": "下周一想去布达佩斯美术馆，开门吗？",
+     "hint": "按 1 月 11 日那个周一答"
+    },
+    {
+     "key": "q04-mfab",
+     "of": "q04",
+     "text": "布达佩斯美术馆平常一周里，哪几天开门？",
+     "kind": "text"
+    }
+   ]
+  },
+  {
+   "id": "agri",
+   "city": "布达佩斯",
+   "short": "沃伊达奇城堡",
+   "name": "沃伊达奇城堡：农业博物馆和两座塔",
+   "links": [
+    {
+     "url": "https://www.mezogazdasagimuzeum.hu/information/opening-hours",
+     "label": ""
+    }
+   ],
+   "look": [
+    "Public Holidays 那一段要抄全",
+    "博物馆、使徒塔、城门塔三处的时间都要",
+    "城堡庭院本身有没有写开放时间"
+   ],
+   "questions": [
+    {
+     "key": "q07",
+     "of": "q07",
+     "text": "3 月 15 日（周一）去沃伊达奇城堡里的农业博物馆，开门吗？"
+    },
+    {
+     "key": "q27-museum",
+     "of": "q27",
+     "text": "2 月 15 日（周一），城堡里的农业博物馆开门吗？"
+    },
+    {
+     "key": "q27-tower",
+     "of": "q27",
+     "text": "2 月 15 日（周一），城堡的城门塔（Gatehouse Tower）开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "basilica",
+   "city": "布达佩斯",
+   "short": "圣史蒂芬大教堂",
+   "name": "圣史蒂芬大教堂",
+   "links": [
+    {
+     "url": "https://bazilikabudapest.hu/nyitvatartas/",
+     "label": ""
+    }
+   ],
+   "look": [
+    "教堂大厅和观景台是两套时间，都要",
+    "页面是匈牙利语：Bazilika templomtere 是教堂大厅，Panoráma Terasz és Kincstár 是观景台与珍宝馆，Jegykiadás 是售票"
+   ],
+   "questions": [
+    {
+     "key": "q03",
+     "of": "q03",
+     "text": "6 月 15 日（周二）去布达佩斯圣史蒂芬大教堂的教堂大厅，开门吗？"
+    },
+    {
+     "key": "q26-church",
+     "of": "q26",
+     "text": "2 月 14 日（周日）上午十点，教堂大厅能进去参观吗？"
+    },
+    {
+     "key": "q26-dome",
+     "of": "q26",
+     "text": "2 月 14 日（周日）上午十点，观景台能进吗？"
+    },
+    {
+     "key": "q28-church",
+     "of": "q28",
+     "text": "2 月 20 日（周六）傍晚六点，教堂大厅还能进去吗？"
+    },
+    {
+     "key": "q28-dome",
+     "of": "q28",
+     "text": "2 月 20 日（周六）傍晚六点，观景台还能进去吗？"
+    }
+   ]
+  },
+  {
+   "id": "gellert",
+   "city": "布达佩斯",
+   "short": "盖勒特温泉",
+   "name": "盖勒特温泉",
+   "links": [
+    {
+     "url": "https://www.gellertbath.hu",
+     "label": ""
+    }
+   ],
+   "brief": "知识库不收录它，只抄能回答下面这道题的那一两句就行",
+   "look": [
+    "这个网址我没核实过是不是官网，先看页脚写的运营方是谁；不是的话，换成你找到的官网",
+    "页面上有没有公告"
+   ],
+   "questions": [
+    {
+     "key": "q05",
+     "of": "q05",
+     "text": "2 月 6 日（周六）去布达佩斯的盖勒特温泉，开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "schonbrunn",
+   "city": "维也纳",
+   "short": "美泉宫",
+   "name": "美泉宫",
+   "links": [
+    {
+     "url": "https://www.schoenbrunn.at/en/visitor-information/opening-times",
+     "label": ""
+    }
+   ],
+   "look": [
+    "上次复制后表格散了，这次请看清每一段日期对应的是哪个时间",
+    "平常的冬天几点关门，Extended opening hours 那几天又是几点",
+    "有没有最后入场时间"
+   ],
+   "questions": [
+    {
+     "key": "q17",
+     "of": "q17",
+     "text": "3 月 31 日（周三）下午五点一刻到维也纳美泉宫，还开着吗？"
+    },
+    {
+     "key": "q18",
+     "of": "q18",
+     "text": "4 月 1 日（周四）下午五点一刻到维也纳美泉宫，还开着吗？"
+    },
+    {
+     "key": "q29",
+     "of": "q29",
+     "text": "5 月 2 日（周日）去维也纳美泉宫，几点关门？"
+    }
+   ]
+  },
+  {
+   "id": "belvedere",
+   "city": "维也纳",
+   "short": "美景宫",
+   "name": "美景宫：上宫、下宫、21",
+   "links": [
+    {
+     "url": "https://www.belvedere.at/en/visit",
+     "label": ""
+    }
+   ],
+   "look": [
+    "三处的时间都要",
+    "21 那一栏的小字说明也要抄"
+   ],
+   "questions": [
+    {
+     "key": "q25-upper",
+     "of": "q25",
+     "text": "2 月 13 日（周六）早上九点半，上美景宫能进吗？"
+    },
+    {
+     "key": "q25-lower",
+     "of": "q25",
+     "text": "2 月 13 日（周六）早上九点半，下美景宫能进吗？"
+    },
+    {
+     "key": "q08",
+     "of": "q08",
+     "text": "3 月 29 日（周一）去维也纳的美景宫21，开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "khm",
+   "city": "维也纳",
+   "short": "艺术史博物馆",
+   "name": "艺术史博物馆",
+   "links": [
+    {
+     "url": "https://www.khm.at/en/visit",
+     "label": ""
+    }
+   ],
+   "look": [
+    "普通的周一到底开不开：你以前的笔记和上次复制的官网对不上",
+    "节假日那张表要抄全",
+    "清场时间不等于最后入场时间，两个分开记"
+   ],
+   "questions": [
+    {
+     "key": "q21",
+     "of": "q21",
+     "text": "2 月 11 日（周四）晚上八点去维也纳艺术史博物馆，还开着吗？"
+    },
+    {
+     "key": "q22",
+     "of": "q22",
+     "text": "2 月 8 日（周一）去维也纳艺术史博物馆，开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "treasury",
+   "city": "维也纳",
+   "short": "皇家珍宝馆",
+   "name": "皇家珍宝馆，在霍夫堡里",
+   "links": [
+    {
+     "url": "https://www.kaiserliche-schatzkammer.at/en/visit/visitors-information/entrance-fees/",
+     "label": ""
+    }
+   ],
+   "look": [
+    "节假日有没有特别安排"
+   ],
+   "questions": [
+    {
+     "key": "q24",
+     "of": "q24",
+     "text": "2 月 17 日（周三）下午五点十分到维也纳皇家珍宝馆，还能进吗？"
+    }
+   ]
+  },
+  {
+   "id": "sisi",
+   "city": "维也纳",
+   "short": "茜茜博物馆",
+   "name": "茜茜博物馆",
+   "links": [
+    {
+     "url": "https://www.sisimuseum-hofburg.at/en",
+     "label": ""
+    }
+   ],
+   "brief": "知识库不收录它，只抄能回答下面这道题的那一两句就行",
+   "look": [
+    "这个网址我没核实过是不是官网，先看页脚写的运营方是谁；不是的话，换成你找到的官网"
+   ],
+   "questions": [
+    {
+     "key": "q30",
+     "of": "q30",
+     "text": "2 月 6 日（周六）去维也纳的茜茜博物馆，开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "mucha",
+   "city": "布拉格",
+   "short": "穆夏美术馆",
+   "name": "穆夏美术馆",
+   "links": [
+    {
+     "url": "https://mucha.eu/en",
+     "label": ""
+    }
+   ],
+   "look": [
+    "把地址也抄下来，上次没写它在哪个城市",
+    "复活节有没有特别安排"
+   ],
+   "questions": [
+    {
+     "key": "q19",
+     "of": "q19",
+     "text": "复活节那个周一（3 月 29 日）去布拉格的穆夏美术馆，开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "novecento",
+   "city": "米兰",
+   "short": "二十世纪博物馆",
+   "name": "二十世纪博物馆",
+   "links": [
+    {
+     "url": "https://www.museodelnovecento.org/",
+     "label": ""
+    }
+   ],
+   "look": [
+    "表格标题写着 entry times：这些是开放时间，还是最晚的入场时间",
+    "节假日有没有特别安排"
+   ],
+   "questions": [
+    {
+     "key": "q14",
+     "of": "q14",
+     "text": "2 月 8 日（周一）去米兰二十世纪博物馆，开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "brera",
+   "city": "米兰",
+   "short": "布雷拉画廊",
+   "name": "布雷拉画廊",
+   "links": [
+    {
+     "url": "https://pinacotecabrera.org/en/visit/orari/",
+     "label": ""
+    }
+   ],
+   "look": [
+    "复活节有没有特别安排"
+   ],
+   "questions": [
+    {
+     "key": "q12",
+     "of": "q12",
+     "text": "2 月 10 日（周三）去米兰的布雷拉画廊，几点开门？"
+    },
+    {
+     "key": "q20",
+     "of": "q20",
+     "text": "复活节那个周一（3 月 29 日）去米兰的布雷拉画廊，开门吗？"
+    }
+   ]
+  },
+  {
+   "id": "orangerie",
+   "city": "巴黎",
+   "short": "橘园美术馆",
+   "name": "橘园美术馆",
+   "links": [
+    {
+     "url": "https://www.musee-orangerie.fr/en/visit-orangerie",
+     "label": ""
+    }
+   ],
+   "look": [
+    "周五开到晚上：周五的最后入场是几点，上次没写",
+    "闭馆日要抄全"
+   ],
+   "questions": [
+    {
+     "key": "q13",
+     "of": "q13",
+     "text": "下周二想去巴黎的橘园美术馆，开门吗？",
+     "hint": "按 1 月 12 日那个周二答"
+    }
+   ]
+  },
+  {
+   "id": "louvre",
+   "city": "巴黎",
+   "short": "卢浮宫等三处",
+   "name": "卢浮宫、杜乐丽花园、德拉克洛瓦美术馆",
+   "links": [
+    {
+     "url": "https://www.louvre.fr/en/visit/hours-admission?tab=musee-du-louvre",
+     "label": "卢浮宫"
+    },
+    {
+     "url": "https://www.louvre.fr/en/visit/hours-admission?tab=tuileries-garden",
+     "label": "杜乐丽花园"
+    },
+    {
+     "url": "https://www.louvre.fr/en/visit/hours-admission?tab=musee-national-eugene-delacroix",
+     "label": "德拉克洛瓦"
+    }
+   ],
+   "look": [
+    "三个页面都要抄，粘在同一个框里就行",
+    "各自有没有最后入场时间"
+   ],
+   "questions": [
+    {
+     "key": "q11",
+     "of": "q11",
+     "text": "下周三去巴黎卢浮宫，开门吗？几点关门？",
+     "hint": "按 1 月 13 日那个周三答"
+    },
+    {
+     "key": "q16",
+     "of": "q16",
+     "text": "4 月 1 日（周四）晚上八点到巴黎的杜乐丽花园，还开着吗？"
+    },
+    {
+     "key": "q23",
+     "of": "q23",
+     "text": "2 月 15 日（周一）上午 11 点去巴黎德拉克洛瓦美术馆，开门了吗？"
+    }
+   ]
+  }
+ ]
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),SHEET=JSON.parse($('sheet').textContent),KEY='travelkb-sheet-2027-01';
+const sites=SHEET.sites,byId=Object.fromEntries(sites.map(s=>[s.id,s]));
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props))k in e&&k!=='list'?e[k]=v:e.setAttribute(k,v);e.append(...kids);return e};
+let S={},edits={},db=null,live=false;            // S：每个官网填的内容；edits：还没存上的改动次数
+const saving=new Set(),timers={};
+
+const blank=s=>({text:'',archives:s.links.map(()=>''),shot:false,answers:{},at:0});
+const tidy=(s,d)=>{const b=blank(s);if(!d||typeof d!=='object')return b;
+  return{text:String(d.text??''),archives:b.archives.map((_,i)=>String(d.archives?.[i]??'')),shot:!!d.shot,at:Number(d.at)||0,
+    answers:Object.fromEntries(s.questions.map(q=>[q.key,{v:String(d.answers?.[q.key]?.v??''),note:String(d.answers?.[q.key]?.note??'')}]))}};
+
+function missing(s){const d=S[s.id],out=[];
+  if(d.text.trim().length<10)out.push('原文');
+  const left=s.questions.filter(q=>!(d.answers[q.key]?.v||'').trim()).length;if(left)out.push(left+' 道题');
+  if(!d.shot&&d.archives.some(a=>!a.trim()))out.push('存档');return out}
+const started=s=>{const d=S[s.id];return d.text.trim()||d.shot||d.archives.some(a=>a.trim())||Object.values(d.answers).some(a=>a.v||a.note)};
+
+function paint(id){const s=byId[id],left=missing(s),done=!left.length,sign=$('sign-'+id);
+  sign.dataset.s=done?'done':started(s)?'part':'todo';
+  sign.lastChild.textContent=done?'已核':started(s)?'进行中':'未核';
+  $('state-'+id).textContent=done?'已核完':'还差：'+left.join('、');
+  $('done').textContent=sites.filter(x=>!missing(x).length).length}
+function fill(id){const s=byId[id],d=S[id];
+  const set=(e,v)=>{if(e!==document.activeElement&&e.value!==v)e.value=v};
+  set($(id+'-text'),d.text);d.archives.forEach((a,i)=>set($(id+'-arch-'+i),a));$(id+'-shot').checked=d.shot;
+  for(const q of s.questions){const a=d.answers[q.key]||{v:'',note:''};
+    if(q.kind==='text')set($(q.key+'-v'),a.v);else for(const o of SHEET.options)$(q.key+'-'+o.value).checked=a.v===o.value;
+    set($(q.key+'-note'),a.note)}
+  paint(id)}
+
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,edits}))}catch{}};
+const say=(id,t)=>{$('foot-'+id).textContent=t};
+function changed(id,fn){fn(S[id]);S[id].at=Date.now();edits[id]=(edits[id]||0)+1;keep();paint(id);
+  say(id,live?'正在保存':'先存在这台电脑里');clearTimeout(timers[id]);timers[id]=setTimeout(()=>push(id),700)}
+async function push(id){if(!live||!edits[id])return;
+  if(saving.has(id)){timers[id]=setTimeout(()=>push(id),500);return}   // 同一份内容一次只写一个
+  saving.add(id);const mark=edits[id];
+  try{await db.doc('sites/'+id).set(structuredClone(S[id]));
+    if(edits[id]===mark){edits[id]=0;keep();say(id,'已保存 '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}))}
+    else timers[id]=setTimeout(()=>push(id),500)}
+  catch(e){say(id,'这次没存上，内容还在这台电脑里，稍后自动重试');timers[id]=setTimeout(()=>push(id),e?.code==='unavailable'?4000:20000)}
+  finally{saving.delete(id)}}
+function arrive(id,data){const s=byId[id];if(!s)return;const d=tidy(s,data);
+  if(edits[id]&&S[id].at>=d.at){push(id);return}                       // 本机有更新的改动：以本机为准
+  S[id]=d;edits[id]=0;keep();fill(id);if(d.at)say(id,'已保存')}
+
+function card(s){
+  const go=el('div',{className:'go'},...s.links.map((l,i)=>el('a',{className:'btn',href:l.url,target:'_blank',rel:'noopener'},'打开官网'+(s.links.length>1?'：'+l.label:''))));
+  const text=el('div',{},el('label',{className:'t',htmlFor:s.id+'-text'},'官网原文'),
+    el('textarea',{id:s.id+'-text',placeholder:s.brief||'把开放时间整段粘贴在这里，外文就好，不用翻译',oninput:e=>changed(s.id,d=>d.text=e.target.value)}));
+  const qs=s.questions.map(q=>{const put=(k,v)=>changed(s.id,d=>{d.answers[q.key]={v:'',note:'',...d.answers[q.key],[k]:v}});
+    const field=q.kind==='text'?el('input',{type:'text',id:q.key+'-v',placeholder:'比如：周二到周日',ariaLabel:q.text,oninput:e=>put('v',e.target.value)})
+      :el('div',{className:'pick'},...SHEET.options.map(o=>el('label',{},el('input',{type:'radio',name:q.key,id:q.key+'-'+o.value,value:o.value,onchange:()=>put('v',o.value)}),el('span',{},o.label))));
+    return el('fieldset',{className:'q'},el('legend',{},q.text,...(q.hint?[el('span',{className:'hint'},'　'+q.hint)]:[])),field,
+      el('input',{type:'text',id:q.key+'-note',placeholder:'照着哪句话判断的，可以不填',ariaLabel:'依据',oninput:e=>put('note',e.target.value)}))});
+  const arch=el('div',{},el('label',{className:'t',htmlFor:s.id+'-arch-0'},'网页存档'),
+    ...s.links.map((l,i)=>el('div',{className:'arch',style:'margin-bottom:8px'},
+      el('a',{className:'btn line',href:'https://web.archive.org/save/'+l.url.split('#')[0],target:'_blank',rel:'noopener'},'存档'+(s.links.length>1?'：'+l.label:'')),
+      el('input',{type:'url',id:s.id+'-arch-'+i,placeholder:'存好之后，把地址栏的链接贴过来',ariaLabel:'存档链接 '+(i+1),oninput:e=>changed(s.id,d=>d.archives[i]=e.target.value)}))),
+    el('label',{className:'shot'},el('input',{type:'checkbox',id:s.id+'-shot',onchange:e=>changed(s.id,d=>d.shot=e.target.checked)}),'存不下来，已经截图留着了'));
+  return el('article',{id:s.id},el('div',{className:'plate'},el('h3',{},s.name),el('span',{className:'state',id:'state-'+s.id})),
+    el('div',{className:'body'},go,...(s.look.length?[el('ul',{className:'look'},...s.look.map(t=>el('li',{},t)))]:[]),text,...qs,arch,el('p',{className:'foot',id:'foot-'+s.id,role:'status'},'')))}
+
+function start(kept){
+  let saved=kept;if(!saved?.S)try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{saved={}}
+  for(const s of sites){S[s.id]=tidy(s,saved.S?.[s.id]);edits[s.id]=Number(saved.edits?.[s.id])||0}
+  $('total').textContent='/ '+sites.length;
+  $('rack').append(...sites.map(s=>el('li',{},el('a',{href:'#'+s.id,id:'sign-'+s.id},el('b',{},s.short),el('span',{},'未核')))));
+  for(const city of SHEET.cities)$('form').append(el('section',{},el('h2',{},city),...sites.filter(s=>s.city===city).map(card)));
+  sites.forEach(s=>fill(s.id));
+  const n=new Date();$('early').hidden=n>=new Date(2027,0,1);
+  window.claude?.hot?.snapshot?.(()=>({S,edits}));
+  connect()}
+const open=()=>{$('form').disabled=false};
+async function connect(){
+  const late=setTimeout(()=>{if(!live){$('offline').hidden=false;open()}},10000);   // 十秒还没连上就先让人填
+  const offline=()=>{clearTimeout(late);live=false;$('offline').hidden=false;open()};
+  try{db=await window.claude?.use?.('db')}catch{db=null}
+  if(!db)return offline();
+  db.collection('sites').onSnapshot(snap=>{
+    if(snap.metadata.fromCache)return;                                   // 等服务器确认过的那一份
+    const first=!live;live=true;clearTimeout(late);$('offline').hidden=true;
+    const docs=first?snap.docs:snap.docChanges().filter(c=>c.type!=='removed').map(c=>c.doc);
+    for(const doc of docs)if(!saving.has(doc.id))arrive(doc.id,doc.data());
+    if(first){open();for(const s of sites)if(edits[s.id])push(s.id)}},offline)}
+$('copy').onclick=async()=>{const all=JSON.stringify(Object.fromEntries(sites.map(s=>[s.id,S[s.id]])),null,1);
+  try{await navigator.clipboard.writeText(all);$('copied').textContent='复制好了，贴给 Claude 就行。'}
+  catch{const t=el('textarea',{value:all,readOnly:true});$('copied').replaceChildren('浏览器不让自动复制，请手动全选复制：',t);t.select()}};
+const hot=window.claude?.hot;hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
