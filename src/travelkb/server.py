@@ -3,9 +3,10 @@
 这一层只做四件事：解析参数、把错误翻译成模型能读懂的 ToolError、
 不给日期时按景点时区算「今天」、把结果整理成给模型看的写法（日期 YYYY-MM-DD、时刻 HH:MM）。
 
-Claude Desktop 以 stdio 方式把本进程起成子进程：stdout 是 JSON-RPC 数据通道，
-任何 print() 都会把协议帧写坏。日志一律走 stderr——MCPServer 构造时已把 root logger
-配成写 stderr 的 RichHandler，这里不再重复配置。
+Claude Desktop 以 stdio 方式把本进程起成子进程：stdout 是 JSON-RPC 数据通道，一行一条 JSON，
+混进别的文字，那一行就解析失败。所以这里不写 print，日志一律走 stderr。
+SDK 2.x 运行期间会把工具里的输出改道到 stderr，但管不到启动阶段（mcp.run() 之前），不能指望它。
+MCPServer 构造时已把 root logger 配成写 stderr 的 RichHandler，这里不再重复配置。
 """
 
 import datetime as dt

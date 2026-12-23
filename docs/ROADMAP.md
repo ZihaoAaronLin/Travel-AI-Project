@@ -57,7 +57,9 @@ Claude Desktop     Claude Code        你自己的编排器
 
 ## 2. 先弄懂的概念（面试也会问）
 - **三种原语，控制权不同：**tools 由模型决定调用；resources 按协议设计由宿主（应用）控制，Claude Desktop 里要你手动选中才进上下文（Claude Code 另给了模型读 resource 的工具，但不能指望每个宿主都这样）；prompts 由用户触发（Claude Code 里是 `/mcp__travelkb__plan_trip` 这样的斜杠命令）。所以要让模型在任何宿主里都能自己查笔记，得做成 search_notes 工具
-- **stdio：**Claude Desktop 按配置把 server 起成子进程，双方在 stdin / stdout 上收发 JSON-RPC。stdout 就是数据总线，print() 等于往总线上多挂一个驱动源，帧会被写坏。日志只能走 stderr
+- **stdio：**Claude Desktop 按配置把 server 起成子进程，双方在 stdin / stdout 上收发 JSON-RPC。stdout 就是数据总线，print() 等于往总线上多挂一个驱动源，混进去的那一行会解析失败。日志只能走 stderr。
+  2026-12-23 实测，说法要精确：SDK 1.x 没有保护，工具里 print 并立刻写出就会混进总线；我们用的 2.2 运行期间会把工具里的输出改道到 stderr，
+  但启动阶段（mcp.run() 之前）的输出照样混进去。没有立刻写出的 print 会先留在缓冲区，晚些时候才冒出来，更难查
 - **MCP 和 Function Calling：**MCP 是把工具暴露给宿主的协议，宿主底层仍然走模型的工具调用
 - **SDK 已是 2.x：**`pip install mcp` 装到的是 2.x（2.2.0，2026-09-07），类名 `MCPServer`（`from mcp.server import MCPServer`）。Gemini 给的 `from mcp.server.fastmcp import FastMCP` 是 1.x 写法；CC 也容易写成 1.x，所以 CLAUDE.md 里要写死
 - **2026-07-28 版规范：**协议核心改成无状态（去掉 initialize 握手和会话），需要状态就由工具返回句柄、让模型传回；roots、sampling、MCP 层的 logging 已弃用。本项目是本地 stdio 加无状态工具，基本不受影响
@@ -146,7 +148,7 @@ CLAUDE.md 模板（第 0 阶段原样交给 CC）：
 
 **学会检查点**
 - Claude Desktop 启动时对你的 server 做了什么？
-- print() 为什么会把连接搞坏？配置里 uv 为什么要写绝对路径？
+- print() 为什么可能把连接搞坏？SDK 2.x 挡住了哪一部分？配置里 uv 为什么要写绝对路径？
 - tools / resources / prompts 各由谁决定调用？
 
 ### 第 1 阶段：最薄通路（2–3 天）
