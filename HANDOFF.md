@@ -8,6 +8,8 @@ Aaron 定：1 月统一重新核验；前面没做的先补齐，再做后面的
 - 代码全在 GitHub，全新下载、安装、跑测试都验证过。默认分支 main 只有一行 README，下载时一定要带 -b 指定开发分支
 - 新增 `scripts/setup_desktop.py`：一条命令接回 Claude Desktop（先备份配置、不动别的 server、按 Desktop 的条件真启动一次）；`--check` 只检查
 - README 写了新电脑的安装步骤。跑评测还要另装 Claude Code
+- 12-23 在 Aaron 的 Mac 上跑通：旧文件夹其实还在，停在 11-13 的 69ae74b，更新后脚本全部通过，claude 命令也在，可以跑评测。
+  旧版没有「和其他工具的营业时间不一致时以 travel-kb 为准」这句 SOP，要同步到 Desktop 的 Project 指令
 
 ### 补齐的欠账
 - validate_data.py：报告数据还剩几天到期；列出还没有金标准的同名组（ROADMAP 第 2 阶段要求过，一直没人查）
