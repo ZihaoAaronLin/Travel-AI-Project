@@ -76,6 +76,16 @@ def test_text_goes_through_stdin_not_the_command_line():
     assert not any("行程原文" in part for part in run.cmd)
 
 
+def test_instructions_are_the_system_prompt():
+    # 实测过：写成 claude -p "指令" 再把原文走标准输入，两段会拼成同一条消息，分不清谁是指令。
+    # 放进系统提示才是真的分开，也去掉了默认的编程助手说明
+    run = FakeRun()
+    ask(run)
+
+    assert run.flag("--system-prompt") == "指令"
+    assert run.cmd.count("指令") == 1
+
+
 def test_runs_in_an_empty_folder():
     # 不然 claude 会读到项目里的 CLAUDE.md，把开发规矩当成任务要求
     run = FakeRun()
