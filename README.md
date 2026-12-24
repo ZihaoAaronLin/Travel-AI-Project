@@ -34,6 +34,7 @@
 
 | 想做什么 | 命令 |
 |---|---|
+| 核验一份行程：先复制行程，再运行 | `pbpaste \| uv run python scripts/audit.py` |
 | 跑测试 | `uv run pytest` |
 | 检查景点数据 | `uv run python scripts/validate_data.py` |
 | 跑评测 | `uv run python eval/run.py --help` |
