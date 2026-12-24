@@ -4,7 +4,7 @@
 
 - Aaron 定：第 5 阶段现在做，并加一个只在本机跑的简单网页。复习先放着，第 2 课的 3 道题还没答
 - Aaron 放行测试后实现：src/travelkb/workflow/（itinerary 日期、extract 抄表格、claude_cli 调模型、verify 核验、run 串起来、report 出报告）
-  和 scripts/audit.py（终端里用）。571 条测试通过，15 条跳过；放行过的测试一条没改，只新加了一条
+  和 scripts/audit.py（终端里用）。573 条测试通过，15 条跳过；放行过的测试一条没改，只新加了三条
 - 验收：`uv run python scripts/audit.py docs/sample-trip.txt`，结果应该和发给 Aaron 的样例报告一致。样例的日期是 12-26 和 12-27，
   过了这两天会被当成明年，全部答「无法核验」，到时要换日期
 - 审的重点是 tests/workflow/test_report.py 里的 EXPECTED：报告长什么样、每种情况怎么说

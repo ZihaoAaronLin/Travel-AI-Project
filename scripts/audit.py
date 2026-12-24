@@ -72,9 +72,13 @@ async def _audit(text: str, args, log_path: Path) -> Report:
             log.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
         async with Client(mcp) as client:
-            return await run_audit(
-                text, llm, client, dt.date.today(), _ask, start_date=args.start, trace=trace
-            )
+            try:
+                return await run_audit(
+                    text, llm, client, dt.date.today(), _ask, start_date=args.start, trace=trace
+                )
+            except (ExtractError, LlmError) as err:
+                problem = err  # 在 async with 里直接抛会被包成一组异常，外面就接不住了
+        raise problem
 
 
 def _ask(stop: StopReport) -> str | None:
