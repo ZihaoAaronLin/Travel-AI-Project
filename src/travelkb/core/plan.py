@@ -67,6 +67,7 @@ class StopVerdict(BaseModel):
     status: Status
     reason_code: ReasonCode
     reason: str
+    rule_ids: list[str]
     open: dt.time | None
     close: dt.time | None
     last_entry: dt.time | None
@@ -141,6 +142,7 @@ def _verdict(index: int, poi: Poi, stop: Stop, result: OpenResult) -> StopVerdic
         status=result.status,
         reason_code=result.reason_code,
         reason=result.reason,
+        rule_ids=result.rule_ids,
         open=result.open,
         close=result.close,
         last_entry=result.last_entry,

@@ -150,6 +150,7 @@ class StopOutput(BaseModel):
     status: Literal["OPEN", "CLOSED", "UNKNOWN"]
     reason_code: str
     reason: str
+    rule_ids: list[str]
     open: str | None
     close: str | None
     last_entry: str | None
@@ -325,7 +326,8 @@ def build_server(
         - BLOCKER 必须改（当天闭馆、晚于最后入场、两站时间重叠）
         - WARNING 提醒用户（到早了要等、待到关门之后、两站之间不足 10 分钟）
         - UNKNOWN 无法核验（数据没覆盖），要告诉用户「未核验，请以官网为准」，不能当成没问题
-        当天闭馆的站点用 find_open_pois 换一个当天开放的。改完再调一次，直到 ok 为 true。
+        当天闭馆的站点用 find_open_pois 换一个当天开放的。改完再调一次，直到没有 BLOCKER。
+        UNKNOWN 的站点留着，在行程里标明没核验，不要为了通过而删掉。
 
         不算路上时间：两站之间只要求至少 10 分钟缓冲，路上要多久由你另外估算。
         """
@@ -540,6 +542,7 @@ def _plan_output(report: DayPlanReport) -> DayPlanOutput:
             status=s.status,
             reason_code=s.reason_code,
             reason=s.reason,
+            rule_ids=s.rule_ids,
             open=_hhmm(s.open),
             close=_hhmm(s.close),
             last_entry=_hhmm(s.last_entry),

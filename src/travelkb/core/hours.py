@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from travelkb.core.models import WEEKDAYS, DayException, Hours, Poi, Rule
+from travelkb.core.models import WEEKDAY_ZH, WEEKDAYS, DayException, Hours, Poi, Rule
 
 Status = Literal["OPEN", "CLOSED", "UNKNOWN"]
 ReasonCode = Literal[
@@ -27,10 +27,6 @@ ReasonCode = Literal[
     "AFTER_CLOSING",
     "OUTSIDE_KNOWN_HOURS",
 ]
-
-_WEEKDAY_ZH = dict(
-    zip(WEEKDAYS, ["周一", "周二", "周三", "周四", "周五", "周六", "周日"], strict=True)
-)
 
 # 核验超过这么多天就提醒「临时调整可能未收录」：11/13 那次官网两天内就新增了例外
 STALE_AFTER_DAYS = 14
@@ -156,7 +152,7 @@ def _day_verdict(poi: Poi, day: dt.date) -> _Verdict:
     weekday = WEEKDAYS[day.weekday()]
     todays = [rule for rule in in_force if weekday in rule.days]
     if not todays:
-        reason = f"官方来源没写{_WEEKDAY_ZH[weekday]}开不开"
+        reason = f"官方来源没写{WEEKDAY_ZH[weekday]}开不开"
         return _Verdict("UNKNOWN", "NO_RULE_FOR_WEEKDAY", reason)
     return _combine(todays, "WEEKLY_RULE")
 

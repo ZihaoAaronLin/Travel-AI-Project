@@ -71,14 +71,16 @@ def resolve_poi(
     key = normalize(query)
     if not key:
         raise ValueError("query 不能为空")
-    city_filter = city if city and city.strip() else None
+    aliases = _city_aliases(pois, city_names or {})
+    # 城市写成「布达佩斯」也认得。不认的话会答 NOT_FOUND，等于说「没收录」，其实收录了
+    city_filter = dict(aliases).get(normalize(city), city) if city and city.strip() else None
 
     # 原词能直接命中就不拆：「布达佩斯美术馆」是一家馆的正式名称，不能当成「布达佩斯 + 美术馆」
     direct = _match(key, pois, city_filter)
     if direct:
         return _result(query, city, direct)
 
-    hit = _fallback(key, pois, city_filter, _city_aliases(pois, city_names or {}))
+    hit = _fallback(key, pois, city_filter, aliases)
     if hit is None:
         return _result(query, city, [])
     return _result(query, hit.city, hit.pois, hit.matched_query, ask=hit.ask)
