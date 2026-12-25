@@ -14,6 +14,7 @@ let player = null; // 没有就是这台机器画不了三维，只用时刻表
 let hud = null;
 let playing = null; // 放映机里装的是哪一份报告
 let trouble = null; // 上一次改行程出了什么错，写在作品集的总结里
+let notice = ''; // 画面放不动时要说的那句话，等手上的事做完再说
 let loud = false;
 
 const intro = [...$('board').childNodes]; // 还没核验时，右边那段说明
@@ -62,13 +63,12 @@ async function start() {
     trouble = null;
   }
   if (!filming) return answer && showBoard();
-  if (answer && audit.report.days.some(day => day.stops.length)) {
-    hud.clearSign();
-    return roll(text);
-  }
-  player.giveUp(); // 出错了，或者一站都没抄出来，没什么可放的
+  hud.clearSign();
+  const watching = scene() === 'reading'; // 等的时候画面可能放不动，已经退回时刻表了
+  if (watching && answer && audit.report.days.some(day => day.stops.length)) return roll(text);
+  player.giveUp(); // 出错了，一站都没抄出来，或者已经不在画面里：没什么可放的
   if (answer) showBoard();
-  else go('landing');
+  else if (watching) go('landing');
 }
 
 async function choose(key, poi_id, index = 0) {
@@ -88,7 +88,7 @@ async function choose(key, poi_id, index = 0) {
   }
   audit = answer;
   view = 'before';
-  if (from === 'board') return showBoard(false);
+  if (scene() === 'board') return showBoard(false);
   playing = report();
   if (from === 'film') player.reload(report(), audit.skies, key);
   else player.refresh(report(), audit.skies);
@@ -103,11 +103,11 @@ async function improve() {
   await arrived; // 模型答得再快，也等镜头进了钟楼再往下演
   if (!answer) {
     trouble = $('status').textContent;
-    return filming && player.gallery();
+    return filming && scene() !== 'board' && player.gallery();
   }
   audit = answer;
   view = 'after';
-  if (!filming) return showBoard();
+  if (scene() === 'board') return showBoard();
   const left = audit.improved.report.counts.BLOCKER;
   await player.conclude(left ? `还剩${left}处` : '改好了', left === 0);
   roll();
@@ -142,6 +142,8 @@ function roll(text = null) {
 
 function showBoard(jump = true) {
   go('board');
+  if (notice && !busy) say(notice, true);
+  if (!busy) notice = '';
   editing(audit === null);
   if (!audit) return $('board').replaceChildren(...intro);
   markText($('text').value, audit.report.days.flatMap(day => day.stops)); // prettier-ignore
@@ -158,7 +160,8 @@ function showBoard(jump = true) {
 
 function toShow() {
   if (!audit) return go('landing');
-  if (playing === report()) return go(player.state.mode);
+  const {mode, next} = player.state;
+  if (playing === report()) return go(mode === 'landing' && next ? 'reading' : mode); // 开场还没演完，接着演
   go('film'); // 在时刻表里换过一份，重新放
   roll();
 }
@@ -217,7 +220,7 @@ function makeShow() {
     hour: () => hour,
     mode(mode) {
       if (mode === 'works' && !busy) step = hud.works(player.film.script.stops, audit);
-      if (scene() !== 'reading' || mode !== 'landing') go(mode);
+      if (scene() !== 'board') go(mode); // 已经切到时刻表了，放映机那边换幕就别再抢回来
     },
     film: script => hud.film(script, script.before && audit.improved),
     frame: (shot, t, script) => hud.frame(shot, t, script, player.state.paused),
@@ -244,8 +247,8 @@ let complained = false; // 说过一次放不动，就不再说了
 function fallBack(message) {
   if (complained) return;
   complained = true;
+  notice = message;
   showBoard();
-  say(message, true);
 }
 
 setUpDesk(start);
