@@ -26,10 +26,12 @@ const skies = report.days.map(() => ({altitude: Array(49).fill(10)}));
 const film = makeScript(report, skies, before);
 const frames = [];
 for (let t = 0; t <= film.duration; t += 0.1) {
-  const {hour, feast, gates} = film.at(t);
-  frames.push({t, hour, feast, gates: Object.fromEntries(gates)});
+  const {hour, feast, gates, lantern} = film.at(t);
+  frames.push({t, hour, feast, lantern, gates: Object.fromEntries(gates)});
 }
-const beats = film.beats.map(({stop, from, verdict, to}) => ({key: stop.key, from, verdict, to}));
+const beats = film.beats.map(({stop, from, verdict, to}) => {
+  return {key: stop.key, from, verdict, to, z: film.z[stop.key]}; // z：钟在河上哪儿，越往前走越小
+});
 console.log(JSON.stringify({duration: film.duration, beats, frames}));
 """
 
@@ -137,3 +139,26 @@ def test_long_trip_plays_every_stop_in_order(film):
     assert len(made["beats"]) == 20
     assert times == sorted(times)
     assert made["duration"] < 120
+
+
+def test_the_lantern_dies_at_a_shut_gate_and_drifts_through_an_open_one(film):
+    # 河灯代表你。进不去的门，它碰一下就灭，过门那一刻不许亮着；开着的门，它亮着漂过去
+    played = film(a_report([one_stop("1", "BLOCKER"), one_stop("2", "OK", "14:00", **HOURS)]))
+    lights = [frame["lantern"] for frame in played["frames"]]
+
+    def power_at(gate: dict) -> float:
+        pairs = zip(lights, lights[1:], strict=False)
+        return next(b["power"] for a, b in pairs if a["z"] >= gate["z"] > b["z"])
+
+    shut, opened = played["beats"]
+    assert power_at(shut) < 0.2
+    assert power_at(opened) > 0.9
+
+
+def test_the_lantern_never_jumps_while_it_is_lit(film):
+    stops = [one_stop(str(n), state) for n, state in enumerate(sorted(STATES), start=1)]
+    frames = film(a_report(stops))["frames"]
+    for a, b in zip(frames, frames[1:], strict=False):
+        one, two = a["lantern"], b["lantern"]
+        if min(one["power"], two["power"]) > 0.1:
+            assert abs(two["z"] - one["z"]) < 15, f"第 {b['t']:.1f} 秒"  # 每 0.1 秒最多漂这么远

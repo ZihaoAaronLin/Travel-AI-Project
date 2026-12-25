@@ -158,7 +158,7 @@ function altitudeAt(skies, hour) {
   return mix(skies[day].altitude[i], skies[day].altitude[i + 1], x - i);
 }
 
-// 水面上荡开的圈：[第几秒, 哪座钟, 往前偏几米, 多大]
+// 水面上荡开的圈：[第几秒, 哪座钟, 往前偏几米, 按多深]
 function splashes({beats, pace, before, moved}) {
   const rings = [];
   for (const {stop, i, verdict, hit} of beats) {

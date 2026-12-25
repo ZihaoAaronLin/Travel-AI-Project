@@ -4,7 +4,9 @@
 export const COMMON = /* glsl */ `
     uniform vec3 uSunDir, uKeyDir, uSun, uZenith, uMid, uHorizon, uGlow, uAmbient, uFog;
     uniform float uNight, uFogDensity, uTime;
-    uniform vec3 uCometPos, uCometCol;
+    uniform vec3 uLanternPos, uLanternCol; // 全场只有一盏活动的灯：平时是河灯，烟花炸开、钟心透光的时候借去用
+    uniform vec3 uMoonDir, uMoonlight; // 月亮在哪边，月光多亮（白天是 0）
+    uniform float uMist; // 江雾多浓
 
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -37,18 +39,35 @@ export const COMMON = /* glsl */ `
       c = mix(c, uZenith, smoothstep(.14, .8, h));
       float s = max(dot(d, uSunDir), 0.);
       c += uGlow * (pow(s, 6.) * .26 + pow(s, 48.) * .42) * (1. - h * .55);
+      c += uMoonlight * vec3(.030, .036, .050) * exp(-h * 5.5); // 月夜的天边是亮的，远山的剪影才显得出来
       return c;
     }
 
+    // 白露横江：贴着水面的一层雾，往上很快就淡。远处的东西露着头、不见脚。
+    // 从镜头沿 dir 走 dist 米，算一路上一共穿过多少雾
+    float riverMist(vec3 dir, float dist) {
+      const float HIGH = 7.;
+      float from = max(cameraPosition.y, 0.), to = max(from + dir.y * dist, 0.); // 拍倒影时镜头在水下，从水面算起
+      float through = abs(dir.y) < 1e-3 ? exp(-from / HIGH) * dist
+        : (exp(-from / HIGH) - exp(-to / HIGH)) / dir.y * HIGH;
+      vec2 at = cameraPosition.xz + dir.xz * min(dist, 900.);
+      float drift = .45 + 1.1 * noise(at * .008 + vec2(uTime * .02, uTime * .008)); // 一团浓一团淡，慢慢漂
+      return 1. - exp(-uMist * max(through, 0.) * drift);
+    }
+    vec3 withMist(vec3 c, float dist, vec3 dir) {
+      float toMoon = pow(max(dot(dir, uMoonDir), 0.), 7.);
+      vec3 white = mix(uFog, uHorizon, .5) + uMoonlight * (.046 + .15 * toMoon);
+      return mix(c, white, riverMist(dir, dist));
+    }
     vec3 withFog(vec3 c, float dist, vec3 dir) {
       float f = 1. - exp(-pow(dist * uFogDensity, 1.35));
       vec3 fog = mix(uFog, skyColor(normalize(vec3(dir.x, .04, dir.z))), .55);
       // 最远处和天边一个颜色，看不出接缝
       fog = mix(fog, skyColor(normalize(vec3(dir.x, .012, dir.z))), smoothstep(.55, .98, f));
-      return mix(c, fog, clamp(f, 0., 1.));
+      return withMist(mix(c, fog, clamp(f, 0., 1.)), dist, dir);
     }
 
-    // 金属：反射天空，再加太阳和彗星的高光
+    // 金属：反射天空，再加太阳、月亮和那盏活动的灯的高光
     vec3 metal(vec3 tint, vec3 N, vec3 V, vec3 P, float rough) {
       vec3 R = reflect(-V, N);
       vec3 up = skyColor(normalize(vec3(R.x, abs(R.y) + rough * .25, R.z)));
@@ -60,10 +79,13 @@ export const COMMON = /* glsl */ `
       vec3 c = tint * env * (.75 + fres * 1.6);
       c += tint * uSun * (max(dot(N, uKeyDir), 0.) * (.24 + uNight * 1.1)
         + pow(max(dot(N, H), 0.), power) * (2.6 - rough * 2.));
-      vec3 L = uCometPos - P;
+      // 月光从后上方来，给边缘勾一道银线
+      c += tint * uMoonlight * (pow(1. - max(dot(N, V), 0.), 2.4) * max(dot(N, uMoonDir) + .5, 0.) * 1.9
+        + pow(max(dot(R, uMoonDir), 0.), mix(90., 14., rough)) * 1.1 + max(N.y, 0.) * .42 + .10);
+      vec3 L = uLanternPos - P;
       float d2 = dot(L, L);
       L = normalize(L);
-      c += tint * uCometCol * (max(dot(N, L), 0.) * .8
+      c += tint * uLanternCol * (max(dot(N, L), 0.) * .8
         + pow(max(dot(N, normalize(L + V)), 0.), power * .6) * 3.) * 60. / (d2 + 30.);
       return c;
     }

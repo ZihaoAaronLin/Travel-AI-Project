@@ -1,11 +1,12 @@
 // 平面倒影。把镜头以地面（y = 0）为界翻到底下，再拍一遍，存成一张小图，河面和地板拿去用。
 import {HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget} from '../vendor/three.js'; // prettier-ignore
 
-// blurry：要不要存一串越来越糊的小图。磨砂的地板要，平滑的水面不要
-export function makeMirror(shared, {blurry = false} = {}) {
+// blurry：要不要存一串越来越糊的小图。磨砂的地板要，平滑的水面不要；sharp：倒影图是画面的几成大，江面平，要清楚一点
+export function makeMirror(shared, {blurry = false, sharp = 0.5} = {}) {
   const target = new WebGLRenderTarget(512, 512, {
     type: HalfFloatType,
     generateMipmaps: blurry,
+    samples: blurry ? 0 : 4,
     minFilter: blurry ? LinearMipmapLinearFilter : LinearFilter,
   });
   const flipped = new PerspectiveCamera();
@@ -38,6 +39,6 @@ export function makeMirror(shared, {blurry = false} = {}) {
     for (const thing of shown) thing.visible = true;
   }
 
-  const resize = (width, height) => target.setSize(Math.ceil(width * 0.5), Math.ceil(height * 0.5));
+  const resize = (width, height) => target.setSize(Math.ceil(width * sharp), Math.ceil(height * sharp));
   return {texture: target.texture, matrix, reflect, resize};
 }

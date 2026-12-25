@@ -1,8 +1,8 @@
-// 片子。每一帧问一次分镜（script.js、shots.js）「现在什么样」，照着摆好钟、镜头、彗星和天色。
+// 片子。每一帧问一次分镜（script.js、shots.js）「现在什么样」，照着摆好钟、镜头、河灯和天色。
 import {Group, Vector3} from '../vendor/three.js';
-import {makeCity, setHillMaterial} from './city.js';
+import {makeBanks} from './banks.js';
 import {makeFireworks} from './fireworks.js';
-import {makeComet, makeGhost, makeSparks} from './fx.js';
+import {makeGhost, makeLantern, makeSparks} from './fx.js';
 import {GOLD, IVORY, RED, dialTexture, makeGate} from './gate.js';
 import {makeScript} from './script.js';
 import {HEIGHT, bend, yaw} from './shots.js';
@@ -12,38 +12,37 @@ const TONE = {yellow: GOLD, red: RED, white: IVORY};
 const MERGE = 0.95; // 选完同名，几座钟合成一座要几秒
 
 export function makeFilm(stage) {
-  const {scene, camera, shared} = stage;
+  const {scene, camera, shared, water} = stage;
   const root = new Group(); // 台上所有的钟
   const dial = dialTexture();
-  const comet = makeComet(shared);
+  const lantern = makeLantern(shared);
   const fireworks = makeFireworks(shared);
-  setHillMaterial(shared);
-  scene.add(root, comet.mesh, fireworks.mesh);
+  scene.add(root, lantern.mesh, fireworks.mesh);
 
   let script = null;
-  let city = null;
-  let built = ''; // 现在这座城市是照哪张图搭的
+  let banks = null; // 两岸的山和桥
+  let built = ''; // 它们是照哪张图搭的
   let cast = new Map(); // 每一站的「演员」：钟、火花
 
   // ---- 装片子 ----
 
   function load(report, skies, before = null) {
     script = makeScript(report, skies, before);
-    buildCity();
+    buildBanks();
     clear(root);
     cast = new Map(script.beats.map(({stop}) => [stop.key, hire(stop)]));
     return script;
   }
 
-  function buildCity() {
+  function buildBanks() {
     const plan = JSON.stringify([script.spans, script.bridges]);
     if (plan === built) return; // 选完同名接着放，两岸没变，不用重搭
-    if (city) {
-      scene.remove(city);
-      clear(city);
+    if (banks) {
+      scene.remove(banks);
+      clear(banks);
     }
-    city = makeCity(shared, script.spans, script.bridges);
-    scene.add(city);
+    banks = makeBanks(shared, script.spans, script.bridges);
+    scene.add(banks);
     built = plan;
   }
 
@@ -86,14 +85,13 @@ export function makeFilm(stage) {
   function show(T, clock = T, idle = 0) {
     const now = script.at(T, idle);
     stage.setSky(now.altitude, now.heading, now.hour);
+    if (now.back > 0.5) shared.uMoonDir.value.set(now.homeward.x, 0.24, now.homeward.z).normalize(); // 转过身来，月亮挂在来路上
     aim(now, T);
     for (const [key, look] of now.gates) act(cast.get(key), look, now, T, clock);
-    lead(now.comet);
+    lead(now.lantern);
     celebrate(now);
-    layRoute(now);
-    ripple(now.rings, clock);
+    ripple(T, now);
     stage.stars.show(false);
-    stage.sky.material.uniforms.uShaft.value.w = 0;
     stage.grade.uFade.value = now.fade;
     stage.grade.uShake.value = clamp(now.shake * 0.25);
     return now;
@@ -136,7 +134,7 @@ export function makeFilm(stage) {
     u.uAperture.value = clamp(look.aperture, 0, 1.02);
     u.uAlarm.value = look.alarm;
     u.uFlash.value = look.flash;
-    u.uMist.value = look.mist;
+    u.uVeil.value = look.mist;
     u.uTwist.value = look.twist;
     u.uTone.value.copy(TONE[look.tone]);
     gear.rotation.z = look.spin;
@@ -161,13 +159,14 @@ export function makeFilm(stage) {
     uniforms.uResolution.value = camera.aspect;
   }
 
-  // 彗星也是一盏灯，照着它经过的钟和水面
-  function lead({x, y, z, power}) {
-    comet.mesh.position.set(x, y, z);
-    comet.uniforms.uPower.value = power;
-    shared.uCometPos.value.copy(comet.mesh.position);
-    const glow = power * mix(0.55, 1.2, shared.uNight.value);
-    shared.uCometCol.value.setRGB(0.62, 0.42, 0.23).multiplyScalar(glow);
+  // 河灯也是一盏真的灯，照着它经过的钟和水面
+  function lead({x, z, power}) {
+    lantern.mesh.position.set(x, 0.95, z);
+    lantern.uniforms.uPower.value = power;
+    shared.uLanternPos.value.copy(lantern.mesh.position);
+    shared.uLanternCol.value
+      .setRGB(0.62, 0.38, 0.18)
+      .multiplyScalar(power * mix(0.5, 1.1, shared.uNight.value));
   }
 
   // 烟花炸开的那一下，把那盏灯借过去照亮两岸
@@ -175,30 +174,27 @@ export function makeFilm(stage) {
     fireworks.show(feast, party, camera.aspect);
     const burst = feast > 0 && fireworks.flash(feast);
     if (!burst) return;
-    shared.uCometPos.value.set(party.x + burst.x, burst.y * 0.8, party.z + burst.z);
-    shared.uCometCol.value.copy(burst.color).multiplyScalar(burst.power * 26);
+    shared.uLanternPos.value.set(party.x + burst.x, burst.y * 0.8, party.z + burst.z);
+    shared.uLanternCol.value.copy(burst.color).multiplyScalar(burst.power * 26);
   }
 
-  // 星路一次只铺 900 米：平时铺在前面，转身以后铺在身后
-  function layRoute({eye, back, path, stop, gold}) {
-    const {route, routePoints} = stage.stars;
-    const turned = back > 0.5;
-    routePoints.visible = true;
-    route.uAmount.value = mix(0.32, 0.4, shared.uNight.value) * path * Math.abs(Math.cos(back * Math.PI));
-    route.uFrom.value = turned ? -eye.z - 880 : -eye.z - 40;
-    route.uBack.value = turned ? 1 : 0;
-    route.uStop.value = stop;
-    route.uGold.value = gold;
-  }
-
-  function ripple(rings, clock) {
-    const {uRings, uFlow} = stage.water.material.uniforms;
-    uFlow.value = clock;
-    uRings.value.forEach((slot, i) => {
-      const ring = rings[i];
-      if (ring) slot.set(ring.x, ring.z, ring.age, ring.size);
-      else slot.set(0, 0, -99, 0); // 空着
-    });
+  // 钟升起来、落下去、开门、撞上，水面都荡一圈；河灯漂过的地方留一串小圈。
+  // 只在往下放的时候荡：拖进度条是一下跳过去的，不算
+  let last = 0;
+  let wake = 0;
+  function ripple(T, now) {
+    const [from, passed] = [last, T - last];
+    last = T;
+    if (passed <= 0 || passed > 0.3) return;
+    for (const [at, key, ahead, push] of script.splashes) {
+      if (at <= from || at > T) continue;
+      const z = script.z[key] + ahead;
+      water.drop(bend(z), z, 2.6, push * 0.2);
+    }
+    wake += passed;
+    if (wake < 0.28 || now.lantern.power < 0.1) return;
+    wake = 0;
+    water.drop(now.lantern.x, now.lantern.z, 0.9, 0.05);
   }
 
   // ---- 上台、下台、选钟 ----
@@ -206,9 +202,9 @@ export function makeFilm(stage) {
   function present(visible) {
     if (visible) camera.clearViewOffset();
     root.visible = visible;
-    comet.mesh.visible = visible;
+    lantern.mesh.visible = visible;
     if (!visible) fireworks.mesh.visible = false;
-    if (city) city.visible = visible;
+    if (banks) banks.visible = visible;
   }
 
   function pick(key, index, clock) {

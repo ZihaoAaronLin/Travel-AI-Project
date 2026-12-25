@@ -33,8 +33,8 @@ export function makeTape() {
     done();
   }
 
-  // 从第 at 米开始画一段。先把旧的擦掉；跨过卷尾的部分在卷头再画一遍
-  function paint(at, length, draw) {
+  // 从第 at 米开始画。连着画两遍，隔一整卷：跨过卷尾的部分，第二遍正好落在卷头
+  function paint(at, draw) {
     const y = (((at % LOOP) + LOOP) % LOOP) * DOWN;
     for (const shift of [0, -H]) {
       g.setTransform(1, 0, 0, 1, 0, y + shift);
@@ -55,7 +55,7 @@ export function makeTape() {
     g.fillRect(0, from * DOWN, W, length * DOWN);
   };
 
-  const blank = (at, length) => paint(at, length, () => wipe(0, length));
+  const blank = (at, length) => paint(at, () => wipe(0, length));
 
   // 一道光幕：前沿参差不齐、最亮，后面慢慢暗下去，像极光
   function curtain(at, length, [r, g_, b], {seed = 1, strength = 1} = {}) {
@@ -68,7 +68,7 @@ export function makeTape() {
         0.13 * Math.sin(a * 11 + seed * 5.1)
       );
     };
-    paint(at, length + 1.4, () => {
+    paint(at, () => {
       wipe(0, length + 1.4);
       for (let x = 0; x < W; x++) {
         const noise = Math.abs(Math.sin((x * 12.9898 + seed * 78.233) * 1.7) * 43758.5453) % 1;
@@ -102,7 +102,7 @@ export function makeTape() {
   // 一道窄光，只走 hour 那个方向：流到地上，就是一根指着几点的光做的指针
   function beam(at, length, hour, [r, g_, b], {wide = 0.022, strength = 1} = {}) {
     const x = (((hour - 12) / 24 + 0.5) % 1) * W;
-    paint(at, length, () => {
+    paint(at, () => {
       wipe(0, length);
       for (const [k, level] of [
         [3.4, 0.16],
@@ -129,7 +129,7 @@ export function makeTape() {
     const letters = [...text];
     const size = Math.min(1.45, 4.9 / letters.length);
     const length = letters.length * size;
-    paint(at, length + 0.6, () => {
+    paint(at, () => {
       wipe(0, length + 0.6);
       g.textAlign = 'center';
       g.textBaseline = 'middle';

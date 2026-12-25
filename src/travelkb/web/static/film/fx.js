@@ -1,9 +1,8 @@
-// 特效：领路的那粒灯、撞门的火花、没收录的站。
+// 特效：领路的河灯、撞门的火花、没收录的站。
 import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
-  Color,
   DoubleSide,
   Mesh,
   PlaneGeometry,
@@ -14,32 +13,46 @@ import {
 import {streaks} from './crowd.js';
 import {COMMON} from './glsl.js';
 
-// 领路的灯：一粒暖光，飞在镜头前面，代表你
-export function makeComet(shared) {
+// 河灯：木托上一只纸糊的方灯，漂在水上。代表你，走在镜头前面
+export function makeLantern(shared) {
   const material = new ShaderMaterial({
-    uniforms: {...shared, uPower: {value: 0}, uTone: {value: new Color(1.3, 0.98, 0.62)}},
+    uniforms: {...shared, uPower: {value: 0}},
     transparent: true,
+    premultipliedAlpha: true, // 灯身挡得住后面，光晕只往上加：两样在一个材质里画
     depthWrite: false,
-    blending: AdditiveBlending,
     vertexShader: `
-    uniform float uPower;
     varying vec2 vP;
     void main() {
-      vP = position.xy;
+      vP = position.xy * 9.;
       vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.);
-      p.xy += position.xy * 4.2;
+      p.xy += vP;
       gl_Position = projectionMatrix * p;
     }
   `,
     fragmentShader: `
     ${COMMON}
     uniform float uPower;
-    uniform vec3 uTone;
     varying vec2 vP;
+    float box(vec2 p, vec2 half_, float round_) { // 到圆角方框的距离，里面是负的
+      vec2 q = abs(p) - half_ + round_;
+      return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - round_;
+    }
     void main() {
-      float r = length(vP) * 2.;
-      if (r > 1.) discard;
-      gl_FragColor = vec4(uTone * uPower * (exp(-r * r * 240.) * 5. + exp(-r * 9.) * .16) * (1. - r), 1.);
+      vec2 p = vP;
+      p.x /= 1. + .10 * (p.y + .3); // 口大底小
+      float soft = fwidth(vP.y) * 1.2;
+      float paper = smoothstep(soft, -soft, box(p, vec2(.46, .58), .05));
+      float raft = smoothstep(soft, -soft, box(vP + vec2(0., .70), vec2(.66, .075), .05));
+      vec2 fire = vP - vec2(0., -.26);
+      float flame = exp(-dot(fire, fire) * 3.4), rim = smoothstep(.40, .455, abs(p.x))
+        + smoothstep(.50, .57, abs(p.y));
+      vec3 lit = mix(vec3(.62, .17, .035), vec3(1.35, .78, .30), flame) * (.55 + 1.1 * flame)
+        * (1. - .62 * clamp(rim, 0., 1.));
+      vec3 c = lit * paper * uPower + vec3(.022, .014, .009) * raft * (1. - paper) * (.4 + uPower);
+      float solid = clamp(paper + raft, 0., 1.) * smoothstep(0., .12, uPower);
+      c += vec3(1., .50, .18) * exp(-length(vP - vec2(0., -.1)) * 1.5) * .13 * uPower
+        * smoothstep(4.4, 2.6, length(vP));
+      gl_FragColor = vec4(c, solid);
     }
   `,
   });

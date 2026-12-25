@@ -1,5 +1,5 @@
 // 放映机：管现在演哪一幕、放到第几秒、什么时候切。页面只跟它说话，不直接碰画面。
-//   landing  开场：银河聚成钟。模型在抄行程时也是这里
+//   landing  开场：月下的江面，碎银聚成钟。模型在抄行程时也是这里
 //   film     片子：沿多瑙河一站一站飞过去
 //   hall     旋转作品集：每一站的定格
 //   works    钟楼里：看它是怎么核的；等模型想怎么改时也在这里
@@ -28,7 +28,8 @@ export function makePlayer(canvas, curtain, on) {
     mode: 'landing',
     clock: 0, // 打开以后过了几秒。水、星星、灯光都跟着它走，暂停也不停
     pointer: {x: 0, y: 0},
-    stir: 0, // 鼠标划得多快，星星就推开多远
+    touched: {x: 0, y: 0}, // 上一帧鼠标在哪
+    look: {x: 0, y: 0}, // 镜头跟着鼠标走，但慢半拍：直接跟的话，手一动画面就抖
     // 开场：从第几秒算起、等模型等了几秒、模型回来几秒、然后做什么
     ...{since: 0, busy: null, done: null, next: null},
     // 片子：第几秒、停没停、停在哪一站等人选、等了几秒、选过到第几站、放到第几个声音、镜头正从哪儿接过来
@@ -133,7 +134,7 @@ export function makePlayer(canvas, curtain, on) {
   function home() {
     cut(() => {
       S.busy = S.done = S.next = null;
-      S.since = S.clock - 5.4; // 已经看过一遍，不用再等银河聚成钟
+      S.since = S.clock - 6.6; // 已经看过一遍，不用再等碎银聚成钟
       enter('landing');
     });
   }
@@ -304,7 +305,14 @@ export function makePlayer(canvas, curtain, on) {
       return draw(0);
     }
     const wide = clamp((size.width / size.height - 0.9) / 0.8);
-    const now = {hour: on.hour?.() ?? 12, busy: S.busy, done: S.done, pointer: S.pointer, wide};
+    const now = {
+      hour: on.hour?.() ?? 12,
+      room: on.room?.() ?? 1,
+      busy: S.busy,
+      done: S.done,
+      pointer: S.look,
+      wide,
+    };
     landing.show(S.clock - S.since, now);
     stage.render(S.clock);
   }
@@ -359,22 +367,24 @@ export function makePlayer(canvas, curtain, on) {
       on.card?.(clamp(Math.round(S.scroll), 0, last()));
     }
     const speed = clamp(((S.scroll - was) / Math.max(dt, 0.001)) * 0.16, -1, 1);
-    hall.show(S.scroll, speed, smooth(clamp(S.zoom)), S.clock, S.pointer);
+    hall.show(S.scroll, speed, smooth(clamp(S.zoom)), S.clock, S.look);
     stage.render(S.clock, stage.places.hall);
     if (S.diving !== null && S.zoom > 0.985) surface();
   }
 
   function drawWorks(dt) {
     watch.step(dt);
-    works.show(S.clock - S.entered, dt, S.pointer, clamp((size.width / size.height - 1) / 0.6));
+    works.show(S.clock - S.entered, dt, S.look, clamp((size.width / size.height - 1) / 0.6));
     stage.render(S.clock, works.place);
   }
 
   const DRAW = {landing: drawLanding, film: drawFilm, hall: drawHall, works: drawWorks};
   function draw(dt) {
     S.clock += dt;
-    S.stir *= Math.exp(-dt * 1.6);
-    stage.stars.setStir(S.pointer.x, -S.pointer.y, S.stir, size.width / size.height);
+    const soft = 1 - Math.exp(-dt * 1.8);
+    S.look = {x: mix(S.look.x, S.pointer.x, soft), y: mix(S.look.y, S.pointer.y, soft)};
+    if (S.mode === 'landing' || S.mode === 'film') stage.stroke(S.touched, S.pointer); // 划过水面，漾开一圈
+    S.touched = S.pointer;
     DRAW[S.mode](dt);
   }
 
@@ -388,11 +398,8 @@ export function makePlayer(canvas, curtain, on) {
     draw(Math.min(ms / 1000, 0.1));
   }
 
-  // 鼠标：x、y 从 -1 到 1。划得快，星星就推得开
-  function point(x, y) {
-    S.stir = Math.min(1, S.stir + Math.hypot(x - S.pointer.x, y - S.pointer.y) * 1.6);
-    S.pointer = {x, y};
-  }
+  // 鼠标：x、y 从 -1 到 1
+  const point = (x, y) => (S.pointer = {x, y});
 
   return {
     ...{state: S, stage, film, hall, landing, works, watch},

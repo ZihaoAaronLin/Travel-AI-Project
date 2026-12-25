@@ -105,12 +105,11 @@ export function makeHall(stage) {
     grade.uExposure.value = 1;
     grade.uTint.value = 1 - zoom; // 卡片是调过色的画面，撑满时别再调一遍
     bloom.strength = 0.1;
-    shared.uFogDensity.value = 0;
-    shared.uCometPos.value.set(0, -500, 0);
-    shared.uCometCol.value.setRGB(0, 0, 0);
-    sky.material.uniforms.uShaft.value.w = 0;
+    shared.uFogDensity.value = shared.uMist.value = 0;
+    shared.uMoonlight.value.setRGB(0, 0, 0); // 棚里没有月亮
+    shared.uLanternPos.value.set(0, -500, 0);
+    shared.uLanternCol.value.setRGB(0, 0, 0);
     sky.material.uniforms.uDim.value = 0.42;
-    stars.routePoints.visible = false;
     stars.show(false);
   }
 

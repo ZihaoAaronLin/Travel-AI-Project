@@ -22,3 +22,6 @@ notes/
 *.MP4
 *.mov
 *.MOV
+
+# Aaron 自己拍的照片：仓库是公开的，默认不进 git
+photos/

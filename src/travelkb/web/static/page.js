@@ -190,6 +190,12 @@ function budapestHour() {
   return h + m / 60;
 }
 
+// 表单左边空着的地方，占窗口宽的几成。窄窗口里表单排在下面，左边没有空地，就当整个窗口都能用
+function roomLeft() {
+  const share = $('desk').getBoundingClientRect().left / window.innerWidth;
+  return share > 0.3 ? share : 1;
+}
+
 function makeShow() {
   let card = () => {}; // 作品集转到第几张时，换站牌
   let step = () => {}; // 钟楼里演到哪一步时，换站牌
@@ -218,6 +224,7 @@ function makeShow() {
   });
   player = makePlayer($('screen'), $('curtain'), {
     hour: () => hour,
+    room: roomLeft,
     mode(mode) {
       if (mode === 'works' && !busy) step = hud.works(player.film.script.stops, audit);
       if (scene() !== 'board') go(mode); // 已经切到时刻表了，放映机那边换幕就别再抢回来

@@ -1,27 +1,19 @@
-// 会流动的星星。三层：
+// 会流动的星星。两层：
 //   drift  满天的星，各自沿着看不见的气流慢慢漂，亮起来又暗下去
-//   river  一条银河，像几片叠着的薄绸从高处泻下来；uGather 从 0 到 1 时，星星聚成一座钟
-//   route  铺在河面上的星路，穿过每一座钟
-import {AdditiveBlending, Group, ShaderMaterial, Vector3, Vector4} from '../vendor/three.js';
+//   river  一股银屑，像几片叠着的薄绸往前流；uGather 从 0 到 1 时，聚成一座钟
+import {AdditiveBlending, Group, ShaderMaterial, Vector3} from '../vendor/three.js';
 import {dots} from './crowd.js';
 import {COMMON} from './glsl.js';
 
 export function makeStars(shared) {
-  const stir = new Vector4(0, 0, 0, 1.7); // 鼠标在哪（-1 到 1）、划得多用力、画面宽高比
-  const [driftLook, riverLook, routeLook] = [
-    driftMaterial(shared),
-    riverMaterial(shared, stir),
-    routeMaterial(shared),
-  ];
+  const [driftLook, riverLook] = [driftMaterial(shared), riverMaterial(shared)];
   const group = new Group();
   const drift = dots(9000, 7919, driftLook);
-  const river = dots(260000, 104729, riverLook);
-  const route = dots(70000, 1299709, routeLook);
-  route.visible = false;
-  group.add(drift, river, route);
+  const river = dots(150000, 104729, riverLook);
+  group.add(drift, river);
 
-  // amount 多亮，width 多宽，focus 焦点在几米外，speed 流多快，tint 颜色，gather 聚成钟的进度，spill 出了钟摊不摊开
-  function setRiver({amount, width, focus, speed, tint, gather = 0, spill = 0}) {
+  // amount 多亮，width 多宽，focus 焦点在几米外，speed 流多快，tint 颜色，gather 聚成钟的进度
+  function setRiver({amount, width, focus, speed, tint, gather}) {
     const u = riverLook.uniforms;
     u.uAmount.value = amount;
     u.uWidth.value = width;
@@ -29,14 +21,11 @@ export function makeStars(shared) {
     u.uSpeed.value = speed;
     u.uTint.value.set(...tint);
     u.uGather.value = gather;
-    u.uSpill.value = spill;
   }
   return {
-    ...{group, setRiver},
-    ...{drift: driftLook.uniforms, river: riverLook.uniforms, route: routeLook.uniforms, routePoints: route},
+    ...{group, setRiver, drift: driftLook.uniforms, river: riverLook.uniforms},
     setPath: points => points.forEach((p, i) => riverLook.uniforms.uPath.value[i].set(...p)),
     show: on => (river.visible = on),
-    setStir: (x, y, power, aspect) => stir.set(x, y, power, aspect),
   };
 }
 
@@ -48,17 +37,6 @@ const DOT = `
       float r = length(gl_PointCoord * 2. - 1.);
       float sharp = exp(-r * r * 5.5), blur = smoothstep(1., .82, r) * (.55 + .45 * smoothstep(.3, .95, r));
       gl_FragColor = vec4(vColor * mix(sharp, blur, vSoft), 1.);
-    }
-  `;
-
-// 鼠标划过的时候把星星推开，再带着转一点。stir：鼠标在哪（-1 到 1）、推得多用力
-const PUSH = `
-    uniform vec4 uStir;
-    vec4 push(vec4 at, float dice) {
-      vec2 q = at.xy / at.w, d = (q - uStir.xy) * vec2(uStir.w, 1.);
-      float k = exp(-dot(d, d) * 11.) * uStir.z * (.35 + dice);
-      q += (normalize(d + 1e-5) * .20 + vec2(-d.y, d.x) * .75) * k / vec2(uStir.w, 1.);
-      return vec4(q * at.w, at.zw);
     }
   `;
 
@@ -93,17 +71,18 @@ function driftMaterial(shared) {
       gl_PointSize = uScale * (.0016 + big * .0052) + .8;
       vSoft = 0.;
       float twinkle = .72 + .28 * sin(uTime * (1.5 + aSeed.x * 5.) + aSeed.y * 90.);
-      // 水里几乎不映星星，不然满河碎点
       vColor = mix(vec3(.62, .76, 1.25), vec3(1.2, .86, .58), step(.86, aSeed.x)) * (.22 + big * 1.1)
         * fade * twinkle * smoothstep(.25, .95, uNight) * smoothstep(.01, .16, d.y) * uAmount
-        * (1. - .85 * uMirror);
+        * (1. - .85 * uMirror)
+      // 水里几乎不映星星，不然满河碎点
+      * (1. - uMoonlight.b * (.45 + .55 * smoothstep(.80, .985, dot(d, uMoonDir)))); // 月明星稀，越靠近月亮越看不见
     }
   `,
     fragmentShader: DOT,
   });
 }
 
-function riverMaterial(shared, stir) {
+function riverMaterial(shared) {
   return new ShaderMaterial({
     ...common,
     uniforms: {
@@ -117,15 +96,12 @@ function riverMaterial(shared, stir) {
       uSpeed: {value: 0.055},
       uTint: {value: new Vector3(0.5, 0.74, 1.3)},
       uFocus: {value: 60},
-      uSpill: {value: 0},
-      uStir: {value: stir},
     },
     vertexShader: `
     ${COMMON}
-    ${PUSH}
     attribute vec4 aSeed;
     uniform vec3 uPath[6], uCenter, uTint;
-    uniform float uScale, uAmount, uGather, uTurn, uWidth, uSpeed, uFocus, uMirror, uSpill;
+    uniform float uScale, uAmount, uGather, uTurn, uWidth, uSpeed, uFocus, uMirror;
     varying vec3 vColor;
     varying float vSoft;
     vec3 along(float u) {
@@ -160,11 +136,6 @@ function riverMaterial(shared, stir) {
         * (loose ? (.16 + .50 * open) : .016 + .05 * dice * dice);
       p += wander(p * .019 + vec3(0., uTime * .04, 0.)) * uWidth * (.16 + u * .55)
         + wander(p * .085 + uTime * .07) * uWidth * .045;
-      // 过了钟以后摊开：贴着水面铺成一片，越散越淡
-      float spill = smoothstep(.60, .95, u) * uSpill;
-      vec2 fan = vec2(aSeed.y - .5, fract(aSeed.w * 29.) - .5);
-      p.xz += fan * spill * vec2(92., 46.);
-      p.y = mix(p.y, .30 + 1.5 * pow(fract(aSeed.w * 53.), 3.), smoothstep(.0, .35, spill));
       // 聚成钟：每颗星都有自己在环上的位置，先后出发
       float go = smoothstep(aSeed.y * .55, aSeed.y * .55 + .45, uGather);
       float a = aSeed.z * 6.2831853, rr = mix(11.4, 15.9, pow(aSeed.x, .7));
@@ -174,10 +145,10 @@ function riverMaterial(shared, stir) {
       p = mix(p, ring + wander(ring * .2 + uTime * .3) * (1. - go) * 9., go);
       if (uMirror > .5 && p.y < 0.) p.y = -9999.;
       vec4 at = viewMatrix * vec4(p, 1.);
-      gl_Position = push(projectionMatrix * at, aSeed.w);
+      gl_Position = projectionMatrix * at;
       float depth = max(-at.z, .1);
       // 多数是一两个像素的细尘，少数几颗特别亮；离镜头很近的虚成光斑
-      float blur = clamp((uFocus / depth - 1.) * .45, 0., 1.) * (1. - spill); // 摊在水面上的不虚，不然像脏点
+      float blur = clamp((uFocus / depth - 1.) * .45, 0., 1.);
       float rare = pow(fract(aSeed.w * 13.), 26.), near = clamp(uFocus * .8 / depth, .75, 3.);
       float px = uScale / 720. * (.86 + .4 * dice + 1.3 * rare) * near * (1. + blur * blur * 5.);
       gl_PointSize = clamp(px, 1., 120.);
@@ -185,67 +156,13 @@ function riverMaterial(shared, stir) {
       // 源头亮到发白，往下慢慢暗成一颗一颗
       float bright = (.24 + 2.1 * exp(-u * 9.) + 1.2 * rare) * (loose ? .75 : 1.) * smoothstep(0., .03, u)
         * smoothstep(1., .84, u);
-      bright = mix(bright * mix(1., .55, smoothstep(.55, .9, u)), .20, go) * mix(1., .12, spill);
+      bright = mix(bright * mix(1., .55, smoothstep(.55, .9, u)), .20, go);
       float twinkle = .84 + .16 * sin(uTime * (.6 + aSeed.x * 2.) + aSeed.y * 70.);
       vec3 tone = mix(uTint, vec3(1.15, 1.18, 1.2), smoothstep(.45, 1., dice) * .8 + exp(-u * 6.) * .5);
       vColor = tone * bright * twinkle * uAmount * min(px, 1.) * mix(1., .035, vSoft)
         * smoothstep(1.5, 16., depth);
       vColor = mix(vColor, vec3(.34, .19, .07) * twinkle * uAmount, go * step(.55, aSeed.x) * .75);
-    }
-  `,
-    fragmentShader: DOT,
-  });
-}
-
-// route：铺在河面上的那条星路，沿着航线穿过每一座钟，一直往前流。
-// 前面有进不去的钟（uStop），路就在那里暗下去：看一眼就知道这份行程走不走得通
-function routeMaterial(shared) {
-  return new ShaderMaterial({
-    ...common,
-    uniforms: {
-      ...shared,
-      uAmount: {value: 0},
-      uFrom: {value: 0},
-      uStop: {value: 1e6},
-      uGold: {value: 0},
-      uBack: {value: 0},
-    },
-    vertexShader: `
-    ${COMMON}
-    attribute vec4 aSeed;
-    uniform float uScale, uAmount, uFrom, uStop, uGold, uBack, uMirror;
-    varying vec3 vColor;
-    varying float vSoft;
-    const float LONG = 900.;
-    void main() {
-      float speed = 13. + 15. * aSeed.y, q = aSeed.x * LONG + uTime * speed;
-      q = uFrom + mod(q - uFrom, LONG); // 铺在世界里的位置，窗口跟着镜头走
-      float z = -q, x = 20. * sin(z * .0061) + 8. * sin(z * .0147 + 1.3), y = 4.4 + 1.1 * sin(z * .031);
-      float strand = floor(aSeed.z * 5.), a = strand / 5. * 6.2831853 + q * .045
-        + sin(q * .021 + strand) * 1.2, away = sqrt(-log(max(aSeed.w, .006)));
-      bool loose = fract(aSeed.w * 77.) > .74;
-      float r = loose ? 3.4 * away : 1.5 + .7 * sin(strand * 2. + q * .03),
-        t = fract(aSeed.z * 5.) * 6.2831853;
-      vec3 p = vec3(x + cos(a) * r, y + sin(a) * r * .62, z);
-      p.xy += vec2(cos(t), sin(t)) * away * (loose ? 1.6 : .26);
-      p.y = max(p.y, .25);
-      if (uMirror > .5 && p.y < 0.) p.y = -9999.;
-      vec4 v = viewMatrix * vec4(p, 1.);
-      gl_Position = projectionMatrix * v;
-      float depth = max(-v.z, .1);
-      float px = uScale * (.10 + .26 * pow(fract(aSeed.w * 13.), 8.)) / depth;
-      gl_PointSize = clamp(px, 1., 40.);
-      vSoft = 0.;
-      float ahead = mix(q - uFrom, LONG - (q - uFrom), uBack), blocked = smoothstep(-6., 26., q - uStop);
-      float bright = smoothstep(26., 74., ahead) * smoothstep(LONG, LONG * .72, ahead)
-        * mix(1., .10, blocked);
-      float twinkle = .55 + .45 * sin(uTime * (3. + aSeed.x * 8.) + aSeed.y * 70.);
-      vec3 cool = mix(vec3(.62, .74, .98), vec3(1.05, 1., .9), step(.7, aSeed.y)),
-        warm = mix(vec3(1.1, .62, .22), vec3(1.2, 1.0, .7), step(.7, aSeed.y));
-      vColor = mix(mix(warm, cool, uNight), warm, uGold);
-      vColor = mix(vColor, vec3(1.3, .10, .04), smoothstep(-70., -8., q - uStop) * (1. - blocked) * .85);
-      vColor *= bright * twinkle * uAmount * min(px * px, 1.) * (loose ? .55 : 1.)
-        * smoothstep(22., 70., depth);
+      vColor *= 1. - .7 * uMirror; // 水里的影子淡一点，不然像下雨
     }
   `,
     fragmentShader: DOT,

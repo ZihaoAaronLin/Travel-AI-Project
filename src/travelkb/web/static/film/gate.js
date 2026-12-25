@@ -143,7 +143,7 @@ export function makeGate(shared, dial) {
     uAlarm: {value: 0}, // 叶片缝里的红光
     uFlash: {value: 0},
     uTone: {value: new Color(GOLD)},
-    uMist: {value: 0},
+    uVeil: {value: 0},
     uDial: {value: dial},
   };
   const uniforms = {...shared, ...own};
@@ -239,7 +239,7 @@ function irisMaterial(uniforms) {
     vertexShader: VERTEX,
     fragmentShader: `
     ${HEAD}
-    uniform float uAperture, uTwist, uAlarm, uFlash, uMist;
+    uniform float uAperture, uTwist, uAlarm, uFlash, uVeil;
     uniform vec3 uTone;
     const int BLADES = 16;
     mat2 turn(float a) {
@@ -252,13 +252,13 @@ function irisMaterial(uniforms) {
       float r = length(p);
       vec3 toEye = cameraPosition - vWorld;
       vec3 V = normalize(toEye);
-      if (uMist > .001) {
+      if (uVeil > .001) {
         // 没有依据：不是关着，是看不清
         float a = atan(p.y, p.x), swirl = fbm(vec2(a * 1.3 + r * 2.4 - uTime * .16, r * 3.2 - uTime * .22))
           * .6 + fbm(p * 3.4 + uTime * .12) * .55;
-        float veil = smoothstep(.34, .95, swirl) * smoothstep(1., .72, r) * uMist;
+        float veil = smoothstep(.34, .95, swirl) * smoothstep(1., .72, r) * uVeil;
         vec3 mist = mix(uAmbient * 1.8 + .05, uHorizon * .55 + vec3(.32, .36, .42), swirl) * (.8 + uFlash);
-        gl_FragColor = finish(mist, clamp(veil * 1.15 + .16 * uMist, 0., .96));
+        gl_FragColor = finish(mist, clamp(veil * 1.15 + .16 * uVeil, 0., .96));
         return;
       }
       // 光圈叶片：每片的内缘是一条弯线，挨着压住下一片
