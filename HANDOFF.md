@@ -1,6 +1,6 @@
 # HANDOFF
 
-## 2026-12-25 · 5a、5b、5c 都验收通过；5d 提示词的测试（红）和整份行程的评测方案等 Aaron 定
+## 2026-12-25 · 5a、5b、5c 都验收通过；提示词做完；整份行程的小评测，测试（红）等 Aaron 审
 
 - Aaron 在 Mac 上用真的模型跑了 docs/sample-trip.txt，结果和样例一致：抄表格这一步能用
 - Aaron 放行 37 条测试后实现：src/travelkb/workflow/improve.py；scripts/audit.py 核出「必须改」时会问要不要让模型改。
@@ -30,11 +30,24 @@
 - 后台用 Starlette 和 uvicorn，MCP SDK 本来就带着，pyproject.toml 里写明了我们直接用到它们
 - 测试本身也试过：故意弄坏后台 10 处，第一次漏抓 1 处（起始日期没传进去），改紧后全部抓住
 
+### 5d 提示词（做完，Desktop 里还没试过）
+- audit_itinerary（核验一份行程）和 plan_trip（排一份行程）：点一下就把 docs/SOP.md 带上，不用建 Project。SOP 还是只有一份
+- 官方文档没写 Desktop 把 MCP 提示词放在哪，要 Aaron 自己看一眼
+
+### 5d 整份行程的小评测（eval/DESIGN.md 第 9 节）
+- 已经写好：eval/trips-2027.yaml（4 份行程，20 站）、eval/groups/trips/（作答格式）、核验单上多出来的 23 个小问（claude.ai 上已更新）
+- 等审的测试：tests/evalkit/test_trips.py、test_trips_run.py、tests/workflow/test_status_and_no_answer.py，46 条，现在是红的。
+  审的重点是 test_trips.py 最下面的 EXPECTED
+- 草稿在项目外面试过：686 条通过；故意弄坏判分 16 处，第一次漏抓 3 处，改紧后全部抓住；
+  用真的 claude 命令和真的 travelkb 工具全流程排练过，只有模型的回答和标准答案是假的
+- 哪几站有问题不告诉 Aaron，也不写进仓库：标准答案要他独立作答
+- 存储里 12-23 就有一条空记录，说明 Aaron 在自己电脑上点过核验单，自动保存是通的
+
 ### 下一步
-- 5d 提示词：tests/unit/test_prompts.py（7 条，红的）。audit_itinerary 和 plan_trip 两个，在 Desktop 里点一下就把 docs/SOP.md 带上，
-  不用建 Project。草稿在项目外面试过，640 条通过；放行后搬进 server.py
-- 5d 评测：现有 30 题都是单个问题，而演示的是核整份行程，缺一块证据。提议另加 4 份行程的小测试，
-  不动 30 题和审过的测试，方案在 eval/DESIGN.md 第 9 节，等 Aaron 定。他要做的是 1 月核验单多答 20 个左右的小问
+- 放行小评测的测试后：草稿搬进项目（evalkit/trips.py、evalkit/coded.py、eval/run_trips.py，另外小改 groups、runner、run.py、
+  workflow 的 verify 和 claude_cli）。草稿在云端临时目录里，会话回收就没了，到时照测试重写也行
+- 1 月填完核验单：CC 把 23 个行程小问的答案填进 eval/trips-2027.yaml 的 verdict，和 30 题一起冻结
+- Aaron 在 Desktop 里试两个提示词，看入口在哪、能不能贴下一整份行程
 - 复习：第 2 课的 3 道题 Aaron 还没答，第 3、4 课没讲
 
 ## 2026-12-24 · 第 5 阶段：5a 核验流程做完，等 Aaron 在 Mac 上用真的模型跑一次
