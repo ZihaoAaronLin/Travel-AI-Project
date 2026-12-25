@@ -6,37 +6,39 @@
 import datetime as dt
 import re
 from dataclasses import dataclass
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from travelkb.core.models import WEEKDAY_ZH, WEEKDAYS, Weekday
 
 _CLOCK = re.compile(r"^(\d|[01]\d|2[0-3]):([0-5]\d)$")
 
 
-class _Strict(BaseModel):
-    # 多出来的字段一律报错：模型只能填表，不能夹带自己的结论
+def _pad_hours(value: str) -> str:
+    match = _CLOCK.match(value)
+    if match is None:
+        raise ValueError(f"时刻要写成 HH:MM，收到 {value!r}")
+    return f"{match[1].zfill(2)}:{match[2]}"
+
+
+Clock = Annotated[str, AfterValidator(_pad_hours)]  # "9:00" 收成 "09:00"，「上午」报错
+
+
+class Form(BaseModel):
+    """让模型填的表。多出来的字段一律报错：它只能填表，不能夹带自己的结论。"""
+
     model_config = ConfigDict(extra="forbid")
 
 
-class StopDraft(_Strict):
+class StopDraft(Form):
     name: str = Field(min_length=1, description="行程里写的地名，原样抄")
     city: str | None = Field(description="所在城市的英文名，如 Budapest；看不出来就 null")
-    arrive: str | None = Field(description="到达时刻 HH:MM；行程没写具体时刻就 null")
-    leave: str | None = Field(description="离开时刻 HH:MM；没写就 null")
-
-    @field_validator("arrive", "leave")
-    @classmethod
-    def _pad_hours(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        match = _CLOCK.match(value)
-        if match is None:
-            raise ValueError(f"时刻要写成 HH:MM，收到 {value!r}")
-        return f"{match[1].zfill(2)}:{match[2]}"
+    arrive: Clock | None = Field(description="到达时刻 HH:MM；行程没写具体时刻就 null")
+    leave: Clock | None = Field(description="离开时刻 HH:MM；没写就 null")
 
 
-class DayDraft(_Strict):
+class DayDraft(Form):
     day: int = Field(ge=1, description="第几天，从 1 开始")
     date: str | None = Field(
         description="行程里写的日期：写了年份是 YYYY-MM-DD，没写年份是 MM-DD，没写日期就 null"
@@ -45,7 +47,7 @@ class DayDraft(_Strict):
     stops: list[StopDraft]
 
 
-class ItineraryDraft(_Strict):
+class ItineraryDraft(Form):
     days: list[DayDraft]
     skipped: list[str] = Field(description="没当成景点的内容，如吃饭、交通、住宿，每条照抄")
 

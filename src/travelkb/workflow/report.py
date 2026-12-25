@@ -1,7 +1,8 @@
 """把核验结果写成给人看的 Markdown。"""
 
 from travelkb.core.models import WEEKDAY_ZH
-from travelkb.workflow.verify import DayReport, Report, State, StopReport
+from travelkb.workflow.improve import Change, Improved
+from travelkb.workflow.verify import Report, State, StopReport
 
 LABELS: dict[State, str] = {
     "BLOCKER": "必须改",
@@ -15,13 +16,42 @@ LABELS: dict[State, str] = {
 
 
 def to_markdown(report: Report) -> str:
-    parts = [f"# 行程核验报告\n\n{_summary(report)}"]
-    parts += [_day(day) for day in report.days]
-    if report.warnings:
-        parts.append("## 数据可能过时\n\n" + _bullets(report.warnings))
-    if report.skipped:
-        parts.append("## 没有核验的内容\n\n" + _bullets(report.skipped))
+    return _join(["# 行程核验报告", _summary(report), *_days(report, "##"), *_appendix(report)])
+
+
+def improved_to_markdown(improved: Improved) -> str:
+    parts = ["# 改过的行程", _outcome(improved)]
+    if improved.changes:
+        parts += ["## 改了什么", "\n".join(_change(change) for change in improved.changes)]
+    report = improved.report
+    parts += ["## 核验结果", _summary(report), *_days(report, "###"), *_appendix(report)]
+    return _join(parts)
+
+
+def _join(parts: list[str]) -> str:
     return "\n\n".join(parts) + "\n"
+
+
+def _outcome(improved: Improved) -> str:
+    total, left = improved.blockers_before, improved.report.counts["BLOCKER"]
+    if left == 0:
+        return f"原来有 {total} 处必须改，都改好了。"
+    if left == total:
+        return f"原来有 {total} 处必须改，试了 {improved.rounds} 轮，一处都没改成，留给你定。"
+    return f"原来有 {total} 处必须改，改好 {total - left} 处，还剩 {left} 处没改成，留给你定。"
+
+
+def _change(change: Change) -> str:
+    return f"- {change.before}，改成{change.after}\n  - 模型写的理由：{change.reason}"
+
+
+def _appendix(report: Report) -> list[str]:
+    parts = []
+    if report.warnings:
+        parts += ["## 数据可能过时", _bullets(report.warnings)]
+    if report.skipped:
+        parts += ["## 没有核验的内容", _bullets(report.skipped)]
+    return parts
 
 
 def _summary(report: Report) -> str:
@@ -30,17 +60,19 @@ def _summary(report: Report) -> str:
     return f"{len(report.days)} 天 {total} 站：" + "，".join(counted)
 
 
-def _day(day: DayReport) -> str:
-    when = f"{day.date} {WEEKDAY_ZH[day.weekday]}" if day.date else "日期不明"
-    lines = [f"## 第 {day.day} 天，{when}", ""]
-    if day.note:
-        lines += [day.note, ""]
-    return "\n".join(lines + [_stop(stop) for stop in day.stops])
+def _days(report: Report, level: str) -> list[str]:
+    parts = []
+    for day in report.days:
+        when = f"{day.date} {WEEKDAY_ZH[day.weekday]}" if day.date else "日期不明"
+        parts.append(f"{level} 第 {day.day} 天，{when}")
+        if day.note:
+            parts.append(day.note)
+        parts.append("\n".join(_stop(stop) for stop in day.stops) or "这一天没有要核验的景点。")
+    return parts
 
 
 def _stop(stop: StopReport) -> str:
-    when = "–".join(t for t in (stop.arrive, stop.leave) if t)
-    title = " ".join(part for part in (f"**{LABELS[stop.state]}**", when, stop.name) if part)
+    title = " ".join(p for p in (f"**{LABELS[stop.state]}**", stop.when, stop.name) if p)
     if stop.place and stop.place != stop.name:
         title += f"，按「{stop.place}」核验"
     lines = [f"- {title}"] + [f"  - {note}" for note in stop.notes]

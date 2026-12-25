@@ -36,10 +36,15 @@ class StopReport(BaseModel):
     notes: list[str] = []
     place: str | None = None  # 认出来的景点
     poi_id: str | None = None
+    city: str | None = None
     options: list[Option] = []
     rule_ids: list[str] = []
     source_url: str | None = None
     verified_at: dt.date | None = None
+
+    @property
+    def when(self) -> str:
+        return "–".join(time for time in (self.arrive, self.leave) if time)
 
 
 class DayReport(BaseModel):
@@ -57,37 +62,7 @@ class Report(BaseModel):
     counts: dict[State, int]
 
 
-async def verify(
-    draft: ItineraryDraft,
-    text: str,
-    client: Any,
-    today: dt.date,
-    start_date: dt.date | None = None,
-    choices: Mapping[str, str] | None = None,
-    trace: Trace | None = None,
-) -> Report:
-    tools = _Tools(client, trace)
-    days, warnings = [], {}
-    for day, when in zip(draft.days, settle_dates(draft, today, start_date), strict=True):
-        stops = []
-        for number, stop in enumerate(day.stops, start=1):
-            key = f"{day.day}-{number}"
-            stops.append(await _identify(tools, key, stop, text, (choices or {}).get(key)))
-        await _check_day(tools, stops, when.date, when.note, warnings)
-        weekday = WEEKDAYS[when.date.weekday()] if when.date else None
-        days.append(
-            DayReport(day=day.day, date=when.date, weekday=weekday, note=when.note, stops=stops)
-        )
-    found = Counter(stop.state for day in days for stop in day.stops)
-    return Report(
-        days=days,
-        skipped=draft.skipped,
-        warnings=list(warnings.values()),
-        counts={state: found[state] for state in STATES},
-    )
-
-
-class _Tools:
+class Tools:
     """调 MCP 工具，顺便记下每一次的输入、输出和耗时。"""
 
     def __init__(self, client: Any, trace: Trace | None):
@@ -106,11 +81,51 @@ class _Tools:
         return output
 
 
+async def verify(
+    draft: ItineraryDraft,
+    text: str,
+    client: Any,
+    today: dt.date,
+    start_date: dt.date | None = None,
+    choices: Mapping[str, str] | None = None,
+    trace: Trace | None = None,
+) -> Report:
+    tools = Tools(client, trace)
+    days = []
+    for day, when in zip(draft.days, settle_dates(draft, today, start_date), strict=True):
+        stops = []
+        for number, stop in enumerate(day.stops, start=1):
+            key = f"{day.day}-{number}"
+            stops.append(await _identify(tools, key, stop, text, (choices or {}).get(key)))
+        weekday = WEEKDAYS[when.date.weekday()] if when.date else None
+        days.append(
+            DayReport(day=day.day, date=when.date, weekday=weekday, note=when.note, stops=stops)
+        )
+    return await check_times(tools, days, draft.skipped)
+
+
+async def check_times(tools: Tools, days: list[DayReport], skipped: list[str]) -> Report:
+    """名字已经认好的行程，逐天核时间。改过行程之后，也是从这里重新核一遍。"""
+    warnings: dict[str, str] = {}
+    for day in days:
+        for stop in day.stops:
+            if stop.poi_id is not None:
+                stop.state, stop.notes = "OK", []  # 清掉上一次的结论
+        await _check_day(tools, day.stops, day.date, day.note, warnings)
+    found = Counter(stop.state for day in days for stop in day.stops)
+    return Report(
+        days=days,
+        skipped=skipped,
+        warnings=list(warnings.values()),
+        counts={state: found[state] for state in STATES},
+    )
+
+
 # ---- 认名字 ----
 
 
 async def _identify(
-    tools: _Tools, key: str, stop: StopDraft, text: str, chosen: str | None
+    tools: Tools, key: str, stop: StopDraft, text: str, chosen: str | None
 ) -> StopReport:
     report = StopReport(key=key, name=stop.name, arrive=stop.arrive, leave=stop.leave)
     if not _is_in_text(stop.name, text):
@@ -119,20 +134,22 @@ async def _identify(
         return report
 
     found = await tools.call("resolve_poi", query=stop.name, city=stop.city)
-    options = [Option(poi_id=c["poi_id"], name=c["name_zh"]) for c in found["candidates"]]
+    candidates = found["candidates"]
     if found["status"] == "NOT_FOUND":
         report.state, report.notes = "NOT_FOUND", ["知识库里没有，无法核验"]
         return report
     if found["status"] == "AMBIGUOUS":
         if chosen is None:
-            names = "、".join(option.name for option in options)
-            report.state, report.options = "AMBIGUOUS", options
-            report.notes = [f"叫这个名字的有 {len(options)} 处：{names}"]
+            report.state = "AMBIGUOUS"
+            report.options = [Option(poi_id=c["poi_id"], name=c["name_zh"]) for c in candidates]
+            names = "、".join(option.name for option in report.options)
+            report.notes = [f"叫这个名字的有 {len(candidates)} 处：{names}"]
             return report
-        options = [option for option in options if option.poi_id == chosen]
-        if not options:
+        candidates = [c for c in candidates if c["poi_id"] == chosen]
+        if not candidates:
             raise ValueError(f"第 {key} 站「{stop.name}」没有 {chosen} 这个选项")
-    report.poi_id, report.place = options[0].poi_id, options[0].name
+    place = candidates[0]
+    report.poi_id, report.place, report.city = place["poi_id"], place["name_zh"], place["city"]
     return report
 
 
@@ -146,7 +163,7 @@ def _is_in_text(name: str, text: str) -> bool:
 
 
 async def _check_day(
-    tools: _Tools,
+    tools: Tools,
     stops: list[StopReport],
     date: dt.date | None,
     note: str | None,
