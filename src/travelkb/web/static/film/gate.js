@@ -107,16 +107,21 @@ const VERTEX = `
   `;
 const HEAD = `
     ${COMMON}
-    uniform float uMirror, uPresence;
+    uniform float uMirror, uBuilt;
     varying vec3 vWorld, vN;
     varying vec2 vP;
     void underwater() {
       if (uMirror > .5 && vWorld.y < 0.) discard;
     }
-    // uPresence 从 0 到 1，钟慢慢凝出来：受光的边和数字先看得见，暗的地方后看得见
+    float hourAt(vec2 p) { // 钟面上这一点是几点：最上面 12，最下面 0
+      return 12. + atan(p.x, p.y) / 6.2831853 * 24.;
+    }
+    // uBuilt：拼到第几个钟点了。钟圈一格一格凝出来，正中的叶片等钟圈有了一半再一起显。
+    // 受光的边和数字先看得见，暗的地方后看得见
     vec4 finish(vec3 c, float a) {
+      float here = length(vP) > 11.1 ? (uBuilt - hourAt(vP)) / 6. : (uBuilt - 11.) / 16.;
       float light = smoothstep(.015, .30, dot(c, vec3(.3, .6, .1)));
-      a *= smoothstep(0., 1., uPresence * 1.9 - (1. - light) * .9);
+      a *= smoothstep(0., 1., clamp(here, 0., 1.) * 1.9 - (1. - light) * .9);
       vec3 d = vWorld - cameraPosition;
       float l = length(d);
       return vec4(withFog(c, l, d / l), a);
@@ -124,7 +129,7 @@ const HEAD = `
   `;
 
 let shapes; // 所有的钟共用同一套模型
-// fades：这座钟要不要能慢慢显出来（uPresence）。只有开场那座要，片子里的钟是从水里升起来的
+// fades：这座钟要不要能一格一格凝出来（uBuilt）。只有开场那座要，片子里的钟是从水里升起来的
 export function makeGate(shared, dial, {fades = false} = {}) {
   shapes ??= {
     body: bodyGeometry(),
@@ -135,7 +140,7 @@ export function makeGate(shared, dial, {fades = false} = {}) {
   for (const shape of Object.values(shapes)) shape.userData.shared = true;
 
   const own = {
-    uPresence: {value: 1}, // 显出来多少
+    uBuilt: {value: 99}, // 拼到第几个钟点了，99 是早就拼好了
     uOpenAt: {value: -1}, // 几点开、几点关、最后入场、几点到
     uCloseAt: {value: -1},
     uLastEntry: {value: 99},
@@ -235,6 +240,8 @@ function faceMaterial(uniforms) {
         + late * hatch * .14);
       float bright = .30 + .55 * uNight;
       vec3 letters = mix(vec3(.62, .50, .34) * bright, vec3(1.02, .90, .70), open_ * (1. - late * .55));
+      float struck = uBuilt - floor(hour + .5); // 这个钟点的音刚落下来：数字亮一下，再慢慢暗回去
+      letters *= 1. + 2.4 * step(0., struck) * exp(-struck * .42);
       c = mix(c, letters, ink.r * .94);
       c += vec3(.62, .50, .34) * bright * ink.g * .75 * (1. - open_ * track);
       // 到达时刻：一根细长的针

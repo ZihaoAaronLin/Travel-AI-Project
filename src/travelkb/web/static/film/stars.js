@@ -12,7 +12,7 @@ export function makeStars(shared) {
   const river = dots(150000, 104729, riverLook);
   group.add(drift, river);
 
-  // amount 多亮，width 多宽，focus 焦点在几米外，speed 流多快，tint 颜色，gather 聚成钟的进度
+  // amount 多亮，width 多宽，focus 焦点在几米外，speed 流多快，tint 颜色，gather 钟聚到了第几个钟点
   function setRiver({amount, width, focus, speed, tint, gather}) {
     const u = riverLook.uniforms;
     u.uAmount.value = amount;
@@ -136,9 +136,10 @@ function riverMaterial(shared) {
         * (loose ? (.16 + .50 * open) : .016 + .05 * dice * dice);
       p += wander(p * .019 + vec3(0., uTime * .04, 0.)) * uWidth * (.16 + u * .55)
         + wander(p * .085 + uTime * .07) * uWidth * .045;
-      // 聚成钟：每颗星都有自己在环上的位置，先后出发
-      float go = smoothstep(aSeed.y * .55, aSeed.y * .55 + .45, uGather);
+      // 聚成钟：每颗星都有自己在环上的位置，弹到那个钟点才过去
       float a = aSeed.z * 6.2831853, rr = mix(11.4, 15.9, pow(aSeed.x, .7));
+      float hour = 12. + atan(cos(a), sin(a)) / 6.2831853 * 24. - aSeed.y * 3.;
+      float go = smoothstep(hour - 4., hour, uGather);
       vec3 ring = vec3(cos(a) * rr, sin(a) * rr, (late - .5) * 3.2);
       ring = vec3(ring.x * cos(uTurn) + ring.z * sin(uTurn), ring.y, -ring.x * sin(uTurn)
         + ring.z * cos(uTurn)) + uCenter;

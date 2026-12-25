@@ -1,4 +1,5 @@
-// 声音。没有录音文件，全是现场合成的：低音铺底，开门是一组钟声，撞门是一声闷响。整体很轻，默认是关的。
+// 声音。没有录音文件，全是现场合成的：开场是《钟》的 24 个音，低音铺底，开门是一组钟声，撞门是一声闷响。
+// 整体很轻，默认是关的。
 // 同一套代码也用来给录像配音，所以每个声音都写成「在第几秒响」。
 export function makeSound(ctx, out = ctx.destination) {
   const master = ctx.createGain(),
@@ -87,8 +88,8 @@ export function makeSound(ctx, out = ctx.destination) {
       [4.1, 0.18],
       [5.4, 0.1],
     ].forEach(([k, g]) => tone(f * k, at, {len: len / Math.sqrt(k), gain: gain * g, echo: 0.9}));
-  const D = 146.83,
-    chord = [1, 1.5, 2, 2.52, 3];
+  const KEY = 207.65; // 主音：升 G。开场弹的是升 g 小调的《钟》，别的声音都跟它一个调
+  const chord = [1, 1.5, 2, 2.378, 3];
   let step = 0;
 
   const cue = {
@@ -96,7 +97,7 @@ export function makeSound(ctx, out = ctx.destination) {
       air(at, {len: 4.5, gain: 0.2, from: 60, to: 260, q: 0.7, kind: 'lowpass'});
       tone(36, at, {len: 5, gain: 0.34, attack: 1.4, slide: 1.4});
       for (let i = 0; i < 5; i++)
-        tone((D * chord[i]) / 2, at + i * 0.42, {
+        tone((KEY * chord[i]) / 2, at + i * 0.42, {
           len: 3.8,
           gain: 0.05,
           type: 'triangle',
@@ -120,7 +121,7 @@ export function makeSound(ctx, out = ctx.destination) {
     open(at) {
       const k = [1, 1.125, 1.335, 1.5, 1.68][step++ % 5];
       tone(58, at, {len: 1.6, gain: 0.2, attack: 0.05, slide: 0.7});
-      for (const [i, m] of [1, 1.5, 2, 3].entries()) bell(D * 2 * k * m, at + i * 0.12, 0.06, 4.5);
+      for (const [i, m] of [1, 1.5, 2, 3].entries()) bell(KEY * 2 * k * m, at + i * 0.12, 0.06, 4.5);
       air(at, {len: 2.2, gain: 0.06, from: 400, to: 2600, q: 0.8});
     },
     lock(at) {
@@ -137,36 +138,36 @@ export function makeSound(ctx, out = ctx.destination) {
     },
     mist(at) {
       air(at, {len: 4.2, gain: 0.15, from: 900, to: 480, q: 0.6, attack: 0.5, echo: 1});
-      for (const m of [1, 1.19, 1.5]) tone(D * m, at, {len: 4.4, gain: 0.05, attack: 1.4, echo: 1});
+      for (const m of [1, 1.19, 1.5]) tone(KEY * m, at, {len: 4.4, gain: 0.05, attack: 1.4, echo: 1});
     },
     twin(at) {
-      bell(D * 3, at, 0.09, 2);
-      bell(D * 3.36, at + 0.5, 0.09, 2);
-      bell(D * 3, at + 1.0, 0.05, 2);
+      bell(KEY * 3, at, 0.09, 2);
+      bell(KEY * 3.36, at + 0.5, 0.09, 2);
+      bell(KEY * 3, at + 1.0, 0.05, 2);
     },
     ghost(at) {
-      tone(D * 0.75, at, {len: 1.5, gain: 0.12, type: 'triangle', slide: 0.8, echo: 1});
+      tone(KEY * 0.75, at, {len: 1.5, gain: 0.12, type: 'triangle', slide: 0.8, echo: 1});
       air(at, {len: 0.6, gain: 0.05, from: 1200, to: 700, q: 2});
     },
     night(at) {
       air(at, {len: 4.8, gain: 0.14, from: 140, to: 1100, q: 0.7, attack: 0.62});
-      for (let i = 0; i < 5; i++) bell(D * [4, 6, 5.04, 8, 6][i], at + 0.6 + i * 0.8, 0.014, 3);
+      for (let i = 0; i < 5; i++) bell(KEY * [4, 6, 4.757, 8, 6][i], at + 0.6 + i * 0.8, 0.014, 3);
     },
     rest(at) {
       for (const m of [0.5, 1, 1.5, 2])
-        tone(D * m, at, {len: 5, gain: 0.09, type: 'triangle', attack: 0.6, echo: 1});
+        tone(KEY * m, at, {len: 5, gain: 0.09, type: 'triangle', attack: 0.6, echo: 1});
     },
     finale(at) {
       tone(44, at, {len: 5, gain: 0.26, attack: 0.3, slide: 0.9});
       [0.5, 1, 1.5, 2, 2.52, 3, 4, 5.04].forEach((m, i) => {
-        tone(D * m, at + i * 0.07, {len: 6.5, gain: 0.08, type: 'triangle', attack: 0.25, echo: 1});
-        bell(D * 2 * m, at + 0.3 + i * 0.16, 0.05, 4);
+        tone(KEY * m, at + i * 0.07, {len: 6.5, gain: 0.08, type: 'triangle', attack: 0.25, echo: 1});
+        bell(KEY * 2 * m, at + 0.3 + i * 0.16, 0.05, 4);
       });
       air(at, {len: 6, gain: 0.07, from: 300, to: 3000, q: 0.5, attack: 0.5});
     },
     read(at) {
       air(at, {len: 2.2, gain: 0.07, from: 700, to: 3200, q: 1});
-      [1, 1.5, 2, 3].forEach((m, i) => bell(D * 2 * m, at + i * 0.12, 0.04, 2));
+      [1, 1.5, 2, 3].forEach((m, i) => bell(KEY * 2 * m, at + i * 0.12, 0.04, 2));
     },
     pull(at) {
       air(at, {len: 2.4, gain: 0.16, from: 180, to: 2400, q: 0.7, attack: 0.9});
@@ -179,10 +180,10 @@ export function makeSound(ctx, out = ctx.destination) {
   function bed(at, len) {
     // 垫在底下的长音
     for (const [f, g] of [
-      [D / 4, 0.13],
-      [(D / 4) * 1.004, 0.13],
-      [D / 2, 0.05],
-      [(D / 2) * 1.498, 0.032],
+      [KEY / 4, 0.13],
+      [(KEY / 4) * 1.004, 0.13],
+      [KEY / 2, 0.05],
+      [(KEY / 2) * 1.498, 0.032],
     ]) {
       const o = ctx.createOscillator(),
         l = ctx.createBiquadFilter(),
@@ -203,7 +204,15 @@ export function makeSound(ctx, out = ctx.destination) {
       o.stop(at + len + 0.1);
     }
   }
+  // 《钟》的一个音，像小钢片琴；半拍以后，跟一声高音小铃
+  function strike(note, high, at, half) {
+    tone(note, at, {len: 1.8, gain: 0.24, type: 'triangle', attack: 0.004, echo: 0.8});
+    tone(note * 2, at, {len: 1, gain: 0.08, echo: 0.8});
+    tone(note * 5.02, at, {len: 0.16, gain: 0.03, attack: 0.002, echo: 0.5}); // 槌子碰上去那一下
+    bell(high, at + half, 0.034, 1.2);
+  }
   return {
+    strike,
     play(name, at = ctx.currentTime + 0.01) {
       cue[name]?.(at);
     },

@@ -55,7 +55,7 @@ export function makeHud(acts) {
   function tools(scene, loud, busy) {
     const leave = scene === 'film' || scene === 'hall' || scene === 'works';
     const list = [
-      button(loud ? '关声音' : '开声音', acts.sound),
+      button(loud ? '关声音' : scene === 'landing' ? '听李斯特的《钟》' : '开声音', acts.sound),
       scene !== 'reading' && button('时刻表', acts.board),
       leave && button('换一份行程', acts.home),
     ].filter(Boolean);
