@@ -40,6 +40,7 @@
 | 检查景点数据 | `uv run python scripts/validate_data.py` |
 | 跑评测 | `uv run python eval/run.py --help` |
 | 给评测打分 | `uv run python eval/score.py --run-id <名字>` |
+| 跑整份行程的小评测，跑完直接出结果 | `uv run python eval/run_trips.py --help` |
 
 ## 去哪找东西
 

@@ -1,6 +1,6 @@
 # HANDOFF
 
-## 2026-12-25 · 5a、5b、5c 都验收通过；提示词做完；整份行程的小评测，测试（红）等 Aaron 审
+## 2026-12-25 · 第 5 阶段全部做完；评测数字等 1 月的核验单
 
 - Aaron 在 Mac 上用真的模型跑了 docs/sample-trip.txt，结果和样例一致：抄表格这一步能用
 - Aaron 放行 37 条测试后实现：src/travelkb/workflow/improve.py；scripts/audit.py 核出「必须改」时会问要不要让模型改。
@@ -36,17 +36,18 @@
 
 ### 5d 整份行程的小评测（eval/DESIGN.md 第 9 节）
 - 已经写好：eval/trips-2027.yaml（4 份行程，20 站）、eval/groups/trips/（作答格式）、核验单上多出来的 23 个小问（claude.ai 上已更新）
-- 等审的测试：tests/evalkit/test_trips.py、test_trips_run.py、tests/workflow/test_status_and_no_answer.py，46 条，现在是红的。
-  审的重点是 test_trips.py 最下面的 EXPECTED
-- 草稿在项目外面试过：686 条通过；故意弄坏判分 16 处，第一次漏抓 3 处，改紧后全部抓住；
-  用真的 claude 命令和真的 travelkb 工具全流程排练过，只有模型的回答和标准答案是假的
+- Aaron 放行 46 条测试后实现：evalkit/trips.py（判分）、evalkit/coded.py（网页那套流程当成一组来跑）、eval/run_trips.py。
+  686 条测试通过，15 条跳过；放行过的测试一条没改。故意弄坏判分 16 处，第一次漏抓 3 处，改紧后全部抓住
+- 顺带小改了正式评测用的 groups、runner、run.py：每组可以有自己的轮数上限，结果行的写法可以换。30 题的行为不变
+- 在全新下载的副本里，用真的 claude 命令和真的 travelkb 工具，把两个脚本都排练过，只有模型的回答和标准答案是假的
 - 哪几站有问题不告诉 Aaron，也不写进仓库：标准答案要他独立作答
 - 存储里 12-23 就有一条空记录，说明 Aaron 在自己电脑上点过核验单，自动保存是通的
 
 ### 下一步
-- 放行小评测的测试后：草稿搬进项目（evalkit/trips.py、evalkit/coded.py、eval/run_trips.py，另外小改 groups、runner、run.py、
-  workflow 的 verify 和 claude_cli）。草稿在云端临时目录里，会话回收就没了，到时照测试重写也行
-- 1 月填完核验单：CC 把 23 个行程小问的答案填进 eval/trips-2027.yaml 的 verdict，和 30 题一起冻结
+- 1 月填完核验单：CC 把 23 个行程小问的答案填进 eval/trips-2027.yaml 的 verdict，和 30 题一起冻结、一起跑。
+  按 11 月试跑的速度估，30 题那份要一个半小时左右，新题更难，可能更久；小评测另外 32 次。断了再跑同一条命令会接着跑
+- 冻结前要问 Aaron：评测用哪个模型（PREREG 写的是 claude-opus-5-5，理由是和 Desktop 一致，Desktop 换了就要改）；
+  g01–g10 要不要留一份 10 月的数据；布拉格第二家穆夏博物馆的条目
 - Aaron 在 Desktop 里试两个提示词，看入口在哪、能不能贴下一整份行程
 - 复习：第 2 课的 3 道题 Aaron 还没答，第 3、4 课没讲
 
