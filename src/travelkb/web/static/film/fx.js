@@ -37,18 +37,32 @@ export function makeLantern(shared) {
       vec2 q = abs(p) - half_ + round_;
       return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - round_;
     }
+    float bar(float away, float half_, float soft) { // 一根木条盖住几成。细到不足一个像素也还在
+      return clamp((half_ + soft * .5 - abs(away)) / soft, 0., 1.) * min(half_ * 2.6 / soft, 1.);
+    }
     void main() {
       vec2 p = vP;
       p.x /= 1. + .10 * (p.y + .3); // 口大底小
-      float soft = fwidth(vP.y) * 1.2;
-      float paper = smoothstep(soft, -soft, box(p, vec2(.46, .58), .05));
-      float raft = smoothstep(soft, -soft, box(vP + vec2(0., .70), vec2(.66, .075), .05));
-      vec2 fire = vP - vec2(0., -.26);
-      float flame = exp(-dot(fire, fire) * 3.4), rim = smoothstep(.40, .455, abs(p.x))
-        + smoothstep(.50, .57, abs(p.y));
-      vec3 lit = mix(vec3(.62, .17, .035), vec3(1.35, .78, .30), flame) * (.55 + 1.1 * flame)
-        * (1. - .62 * clamp(rim, 0., 1.));
-      vec3 c = lit * paper * uPower + vec3(.022, .014, .009) * raft * (1. - paper) * (.4 + uPower);
+      float soft = fwidth(vP.y);
+      float paper = smoothstep(soft, -soft, box(p, vec2(.46, .58), .025));
+      float raft = smoothstep(soft, -soft, box(vP + vec2(0., .70), vec2(.68, .055), .03));
+      // 方灯朝我们转过来一点，看得见两面：左边窄的那面暗一些，中间的棱在 x = -.17
+      float right = step(-.17, p.x), across = right > .5 ? (p.x + .17) / .63 : (-.17 - p.x) / .29;
+      float frame = max(max(bar(p.x + .17, .016, soft), bar(abs(p.x) - .445, .018, soft)),
+        bar(abs(p.y) - .555, .026, soft));
+      float lattice = max(bar(abs(p.y) - .20, .006, soft), bar(across - .5, .010, soft / .5)); // 细棂
+      // 火苗在纸后面：靠下的地方最亮，一直轻轻地晃。纸有纤维，厚薄不匀
+      vec2 fire = vP - vec2(.05 + .02 * sin(uTime * 3.1), -.24 + .02 * sin(uTime * 4.7));
+      float flame = exp(-dot(fire, fire) * 5.5) * (.94 + .06 * sin(uTime * 7.3) * sin(uTime * 2.9));
+      float fibre = .90 + .16 * noise(p * vec2(52., 13.)) + .10 * noise(p * 21. + 4.);
+      vec3 lit = mix(vec3(.52, .135, .026), vec3(1.55, .92, .36), flame) * (.50 + 1.25 * flame) * fibre
+        * mix(.66, 1., right);
+      lit *= 1. - .30 * smoothstep(.15, .58, p.y); // 越往上离火苗越远
+      lit = mix(lit, lit * .42, lattice * .8);
+      lit = mix(lit, vec3(.030, .014, .006) + vec3(.16, .055, .012) * flame, frame);
+      vec3 wood = vec3(.020, .013, .009) * (.6 + .4 * uPower)
+        + vec3(.24, .10, .03) * smoothstep(-.665, -.645, vP.y) * exp(-vP.x * vP.x * 5.) * uPower;
+      vec3 c = lit * paper * uPower + wood * raft * (1. - paper);
       float solid = clamp(paper + raft, 0., 1.) * smoothstep(0., .12, uPower);
       c += vec3(1., .50, .18) * exp(-length(vP - vec2(0., -.1)) * 1.5) * .13 * uPower
         * smoothstep(4.4, 2.6, length(vP));

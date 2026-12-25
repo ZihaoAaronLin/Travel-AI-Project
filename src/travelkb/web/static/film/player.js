@@ -5,6 +5,7 @@
 //   works    钟楼里：看它是怎么核的；等模型想怎么改时也在这里
 import {Quaternion, Vector3} from '../vendor/three.js';
 import {drawCard} from './card.js';
+import {makeClarity} from './clarity.js';
 import {makeFilm} from './film.js';
 import {makeHall} from './hall.js';
 import {makeLanding} from './landing.js';
@@ -15,7 +16,6 @@ import {clamp, mix, ramp, smooth} from './track.js';
 import {makeWatch} from './watch.js';
 import {makeWorks} from './works.js';
 
-const RATIOS = [1.75, 1.4, 1.15, 1, 0.8, 0.65, 0.5]; // 画面清晰度分几档，机器跟不上就自动往下调
 const OUT = 2.55; // 模型回来以后，字被吸进钟里要几秒
 
 // canvas：画在哪；curtain：盖在画面上的黑幕；on：发生了什么就叫哪个
@@ -23,7 +23,7 @@ export function makePlayer(canvas, curtain, on) {
   const stage = makeStage(canvas);
   const film = makeFilm(stage);
   const hall = makeHall(stage);
-  const landing = makeLanding(stage, film.dial);
+  const landing = makeLanding(stage);
   const works = makeWorks(stage);
   const S = {
     mode: 'landing',
@@ -61,24 +61,32 @@ export function makePlayer(canvas, curtain, on) {
   // ---- 清晰度 ----
 
   const size = {width: 0, height: 0};
-  let level = Math.max(0, RATIOS.findIndex(ratio => ratio <= (window.devicePixelRatio || 1) + 0.01)); // prettier-ignore
-  let slow = 0;
+  const dots = window.devicePixelRatio || 1; // 页面上一个点，屏幕用几个真像素去显示
+  const clarity = makeClarity(dots);
+  let stale = false; // 换了档，下一帧开画之前要重新备纸
   function resize() {
+    stale = false;
     size.width = window.innerWidth;
     size.height = window.innerHeight;
-    stage.resize(size.width, size.height, RATIOS[level]);
+    clarity.fit(size.width, size.height);
+    stage.resize(size.width, size.height, clarity.ratio, dots);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  function keepSmooth(ms) {
-    slow = ms > 110 ? slow + 4 : ms > 26 ? slow + 1 : Math.max(0, slow - 1); // 特别慢就快点降
-    if (slow <= 24) return;
-    slow = 0;
-    if (level < RATIOS.length - 1) {
-      level++;
-      resize();
-    } else if (ms > 110) on.tooSlow?.(); // 最低一档还是一秒不到十张：这台机器放不动
+  // 显卡是接了活慢慢干的，画完马上看表不准。从画面上读回一个像素，它就只好先把活干完
+  const dot = new Uint8Array(4);
+  function finish() {
+    const gl = stage.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+  }
+  // 掐着表画一帧，看有没有富余画得更细
+  function timed(dt) {
+    finish();
+    const from = performance.now();
+    draw(dt);
+    finish();
+    stale = clarity.cost(performance.now() - from);
   }
 
   // ---- 声音：浏览器要等人点过一下才准出声 ----
@@ -415,13 +423,19 @@ export function makePlayer(canvas, curtain, on) {
   }
 
   let before = 0;
+  let away = true; // 第一帧之前也没有「上一帧」可比
+  document.addEventListener('visibilitychange', () => (away = true));
   function loop(now) {
     requestAnimationFrame(loop);
     const ms = now - before;
     before = now;
     if (!running) return;
-    if (ms < 400) keepSmooth(ms); // 刚切回这个标签页时会隔很久，不算慢
-    draw(Math.min(ms / 1000, 0.1));
+    if (away) return (away = false); // 刚切回这个标签页，隔了很久，不算慢
+    const told = clarity.took(ms);
+    if (told === 'stuck') on.tooSlow?.(); // 退到底了还是一秒不到十张：这台机器放不动
+    if (told === 'changed' || stale) resize();
+    if (clarity.due()) timed(Math.min(ms / 1000, 0.1));
+    else draw(Math.min(ms / 1000, 0.1));
   }
 
   // 鼠标：x、y 从 -1 到 1

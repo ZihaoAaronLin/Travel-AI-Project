@@ -85,7 +85,7 @@ export const LIGHT = /* glsl */ `
         vec3 H = normalize(L + V);
         float nh = max(dot(N, H), 0.), wide = a2 + .06 / (d2 + 1.); // 灯本身有大小，高光要宽一点
         float D = wide / (3.14159 * pow(nh * nh * (wide - 1.) + 1., 2.));
-        vec3 F = F0 + (1. - F0) * pow(1. - max(dot(H, V), 0.), 5.);
+        vec3 F = F0 + (1. - F0) * grazing(H, V, 5.);
         diffuse += E;
         shine += E * min(D, 40.) * F * .25 / nv;
       }

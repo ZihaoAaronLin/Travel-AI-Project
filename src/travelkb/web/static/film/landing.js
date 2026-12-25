@@ -21,10 +21,10 @@ const MOON = {at: 0.517, from: 0.16, to: 0.34}; // 月亮摆在画面横着的�
 const PATH = [[18, 0, -420], [22, 0.8, -240], [34, 2, -60], [12, 3, 11], [-17, 4, 18], [-30, 8, 8]]; // prettier-ignore
 const FISH = 6.5; // 水面隔几秒自己荡一圈
 
-export function makeLanding(stage, dial) {
+export function makeLanding(stage) {
   const {scene, camera, shared, water} = stage;
   const root = new Group();
-  const hero = makeGate(shared, dial, {fades: true});
+  const hero = makeGate(shared, {fades: true});
   const glyphs = makeGlyphs(shared);
   const lantern = makeLantern(shared);
   const notes = makeNotes(shared);
@@ -62,7 +62,7 @@ export function makeLanding(stage, dial) {
     turnClock(now);
     floatLantern(now);
     unroll(now, room);
-    crown(now);
+    crown(now, room);
     gatherSilver(now);
     flyLetters(now, busy !== null);
     aim(now, pointer);
@@ -128,7 +128,7 @@ export function makeLanding(stage, dial) {
   }
 
   // 尾声：谱线飘起来绕钟一圈，在钟顶收成光环。光环留着，等字都被吸进钟心时一起隐去
-  function crown({t, wait, pull}) {
+  function crown({t, wait, pull}, room) {
     const u = coda.uniforms;
     const far = notes.uniforms.uSqueeze.value;
     coda.group.visible = t > CODA.rises;
@@ -136,7 +136,8 @@ export function makeLanding(stage, dial) {
     u.uHush.value = 1 - smooth(ramp(wait, 0, 0.6));
     u.uCenter.value.copy(hero.group.position);
     u.uFrom.value.set(mix(HERO.x, 32, far), 3, -25); // 谱子弹完时剩下的那一头
-    u.uHalo.value = smooth(ramp(t, CODA.halo - 0.4, CODA.halo + 1.8)) * (1 - smooth(ramp(pull, 0, 0.4)));
+    const clear = room < 1; // 窗口窄，表单盖在画面上：光环正好横穿标题，就不画了
+    u.uHalo.value = clear ? smooth(ramp(t, CODA.halo - 0.4, CODA.halo + 1.8)) * (1 - smooth(ramp(pull, 0, 0.4))) : 0; // prettier-ignore
   }
 
   // 碎银跟着音符走，也是按钟点一格一格聚成钟圈

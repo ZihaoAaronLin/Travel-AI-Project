@@ -185,11 +185,15 @@ function bridgeMaterial(shared) {
     // 石块：一层一层错缝砌，每块深浅差一点点，缝是暗的；靠近水面的地方潮。远了就只剩石头的颜色
     vec3 stones(vec2 p) {
       float row = floor(p.y / 1.15), shift = mod(row, 2.) * 1.3;
-      float seam = max(line(p.y, 1.15, .03), line(p.x + shift, 2.6, .03));
-      float block = (hash(vec2(row, floor((p.x + shift) / 2.6 + .5)) + 3.) - .5)
-        * smoothstep(.15, .05, fwidth(p.y));
-      float tone = 1. + .13 * block + .16 * (noise(p * vec2(.5, .22)) - .5) + .08 * (noise(p * 2.3) - .5);
-      return vec3(.42, .405, .375) * tone * (1. - .32 * seam) * mix(.5, 1., smoothstep(.2, 3.5, vWorld.y));
+      float pixel = max(length(fwidth(p)) * .7, 1e-3), clear_ = smoothstep(.42, .16, pixel); // 离得多近，看得清几成
+      vec2 joint = abs(fract(vec2((p.x + shift) / 2.6, p.y / 1.15) + .5) - .5) * vec2(2.6, 1.15);
+      vec2 thin = clamp((.035 + pixel * .5 - joint) / pixel, 0., 1.) * min(.10 / pixel, 1.);
+      float seam = max(thin.x, thin.y) * clear_;
+      float block = (hash(vec2(row, floor((p.x + shift) / 2.6 + .5)) + 3.) - .5) * clear_;
+      float grain = (noise(p * 5.3) - .5) * smoothstep(.12, .03, pixel);
+      float tone = 1. + .26 * block + .20 * (noise(p * vec2(.5, .16)) - .5) + .08 * (noise(p * 2.3) - .5)
+        + .16 * grain;
+      return vec3(.42, .405, .375) * tone * (1. - .50 * seam) * mix(.5, 1., smoothstep(.2, 3.5, vWorld.y));
     }
     // 桥面侧板：下半截是一格一格的钢板，上半截是栏杆。返回 [凹进去多少, 边上多亮]
     vec2 plate(vec2 p) {
@@ -226,7 +230,8 @@ function bridgeMaterial(shared) {
       vec3 c = own * (uAmbient * (.72 + .28 * N.y) + uSun * max(dot(N, uKeyDir), 0.) * (.85 - .6 * uNight));
       // 月亮在桥后面。正面借一点侧光，不然全是黑的；朝上的面和擦着边看过去的地方最亮
       float side = max(dot(N, normalize(uMoonDir * vec3(1.7, .8, -.42))), 0.);
-      c += own * uMoonlight * (side * .62 + max(N.y, 0.) * 1.1 + pow(1. - abs(dot(N, d)), 3.) * .35) * high;
+      c += own * uMoonlight * (side * .62 + max(N.y, 0.) * 1.1
+        + pow(max(1. - abs(dot(N, d)), 0.), 3.) * .35) * high;
       c += uMoonlight * edge * mix(.17, .42, smoothstep(60., 360., l)) * high; // 远了棱线比一个像素还细，得亮一点才看得见
       // 水面把月光反到桥底下，晃成一张网
       if (kind > 2.5 && kind < 3.5) {

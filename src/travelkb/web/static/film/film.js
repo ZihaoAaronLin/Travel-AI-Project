@@ -3,7 +3,7 @@ import {Group, Vector3} from '../vendor/three.js';
 import {makeBanks} from './banks.js';
 import {makeFireworks} from './fireworks.js';
 import {makeGhost, makeLantern, makeSparks} from './fx.js';
-import {GOLD, IVORY, RED, dialTexture, makeGate} from './gate.js';
+import {GOLD, IVORY, RED, makeGate} from './gate.js';
 import {makeScript} from './script.js';
 import {HEIGHT, bend, yaw} from './shots.js';
 import {clamp, mix, ramp, smooth} from './track.js';
@@ -14,8 +14,8 @@ const MERGE = 0.95; // 选完同名，几座钟合成一座要几秒
 export function makeFilm(stage) {
   const {scene, camera, shared, water} = stage;
   const root = new Group(); // 台上所有的钟
-  const dial = dialTexture();
   const lantern = makeLantern(shared);
+  lantern.mesh.renderOrder = 0; // 和钟心的雾一起按远近排：灯在雾后面就先画灯
   const fireworks = makeFireworks(shared);
   scene.add(root, lantern.mesh, fireworks.mesh);
 
@@ -58,7 +58,7 @@ export function makeFilm(stage) {
       actor.twins = split(stop, actor.group);
       return actor;
     }
-    actor.gate = makeGate(shared, dial);
+    actor.gate = makeGate(shared);
     actor.group.add(actor.gate.group);
     if (stop.kind === 'shut') {
       actor.sparks = makeSparks(shared);
@@ -72,7 +72,7 @@ export function makeFilm(stage) {
     const n = Math.min(stop.options.length, 4);
     const size = n > 2 ? 0.46 : 0.58;
     return stop.options.slice(0, n).map((_, i) => {
-      const gate = makeGate(shared, dial);
+      const gate = makeGate(shared);
       gate.home = {size, x: (i - (n - 1) / 2) * 42 * size};
       group.add(gate.group);
       return gate;
@@ -227,7 +227,6 @@ export function makeFilm(stage) {
     show,
     pick,
     places,
-    dial,
     hide: () => present(false),
     reveal: () => present(true),
     get script() {

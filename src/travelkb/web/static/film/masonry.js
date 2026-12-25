@@ -63,13 +63,13 @@ export class Masonry {
     }
     return this;
   }
-  prism(x, y, z, r0, r1, h, sides, kind, turn = 0) {
-    // 棱柱、棱台、棱锥
+  prism(x, y, z, r0, r1, h, sides, kind, turn = 0, from = 0) {
+    // 棱柱、棱台、棱锥。from：每个面的花纹从第几米画起
     for (let i = 0; i < sides; i++) {
       const a = ((i + turn) / sides) * Math.PI * 2,
         b = ((i + 1 + turn) / sides) * Math.PI * 2;
       const p = (t, r, hh) => [x + Math.cos(t) * r, y + hh, z - Math.sin(t) * r];
-      this.quad(p(a, r0, 0), p(b, r0, 0), p(b, r1, h), p(a, r1, h), kind);
+      this.quad(p(a, r0, 0), p(b, r0, 0), p(b, r1, h), p(a, r1, h), kind, from);
     }
     return this;
   }

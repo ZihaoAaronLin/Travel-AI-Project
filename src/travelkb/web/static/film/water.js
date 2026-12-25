@@ -12,7 +12,7 @@ const SLOW = 0.55; // 钟有三十米高，水慢一点才配得上
 const SLOPE = 0.0075; // 每道波最陡多少。很小，才叫「不兴」
 
 export function makeWater(shared) {
-  const mirror = makeMirror(shared, {sharp: 0.75});
+  const mirror = makeMirror(shared, {sharp: 1});
   const ripples = makeRipples();
   const own = {
     uDeep: {value: null}, // 水底的颜色
@@ -94,7 +94,8 @@ function waterMaterial(uniforms) {
       }
       vec2 wind = vec2(${Math.cos(WIND).toFixed(4)}, ${Math.sin(WIND).toFixed(4)});
       float gust = noise(p * .014 - wind * uTime * .05) * .65 + noise(p * .043 - wind * uTime * .09) * .35;
-      float strong = ${SLOPE.toFixed(4)} * mix(.18, 1.5, smoothstep(.38, .74, gust)); // 风一阵一阵的，一片皱一片平
+      // 风一阵一阵的，一片皱一片平。再大，月光就碎成一块块的了
+      float strong = ${SLOPE.toFixed(4)} * mix(.18, .58, smoothstep(.38, .74, gust));
       rough = rough * strong * strong * .5 + 1e-5;
       return sum * strong;
     }
@@ -148,7 +149,7 @@ function waterMaterial(uniforms) {
         mirrored += texture2D(uReflection, clamp(q, .002, .998)).rgb
           * (i == 0 ? .3 : abs(i) == 1 ? .22 : .13);
       }
-      float fres = .07 + .93 * pow(1. - max(-ray.y, 0.), 4.6);
+      float fres = .07 + .93 * pow(clamp(1. + ray.y, 0., 1.), 4.6);
       vec3 c = mix(uDeep + uAmbient * .05, mirrored, fres);
 
       float spark = shimmer(p, 4. * sqrt(wide * deep));

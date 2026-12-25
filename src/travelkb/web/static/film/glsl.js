@@ -13,6 +13,10 @@ export const COMMON = /* glsl */ `
       p += dot(p, p + 45.32);
       return fract(p.x * p.y);
     }
+    // 越是擦着边看过去越亮。正对着看时，两个单位向量的点积会因为舍入比 1 大一丁点，不夹住就开出一个坏点来
+    float grazing(vec3 N, vec3 V, float power) {
+      return pow(clamp(1. - dot(N, V), 0., 1.), power);
+    }
     float hash1(float n) {
       return fract(sin(n * 127.1) * 43758.5453);
     }
@@ -75,12 +79,12 @@ export const COMMON = /* glsl */ `
       env = mix(env, uAmbient * 1.4, rough * .55);
       float power = mix(420., 14., rough);
       vec3 H = normalize(uKeyDir + V);
-      float fres = pow(1. - max(dot(N, V), 0.), 5.);
+      float fres = grazing(N, V, 5.);
       vec3 c = tint * env * (.75 + fres * 1.6);
       c += tint * uSun * (max(dot(N, uKeyDir), 0.) * (.24 + uNight * 1.1)
         + pow(max(dot(N, H), 0.), power) * (2.6 - rough * 2.));
       // 月光从后上方来，给边缘勾一道银线
-      c += tint * uMoonlight * (pow(1. - max(dot(N, V), 0.), 2.4) * max(dot(N, uMoonDir) + .5, 0.) * 1.9
+      c += tint * uMoonlight * (grazing(N, V, 2.4) * max(dot(N, uMoonDir) + .5, 0.) * 1.9
         + pow(max(dot(R, uMoonDir), 0.), mix(90., 14., rough)) * 1.1 + max(N.y, 0.) * .42 + .10);
       vec3 L = uLanternPos - P;
       float d2 = dot(L, L);

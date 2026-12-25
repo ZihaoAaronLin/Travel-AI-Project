@@ -31,6 +31,15 @@ export function makeSky(shared) {
     float density(vec2 p) {
       return smoothstep(1. - uCover, 1.12 - uCover * .35, fbm(p) + .32 * fbm(p * 3.1 + 7.) - .1);
     }
+    // 一座环形山和它四面溅开的亮纹。at 在哪，far 纹路能伸多远，bright 多亮
+    float rays(vec2 m, vec2 at, float far, float bright) {
+      vec2 q = m - at;
+      float l = length(q), way = atan(q.x, q.y);
+      float streak = smoothstep(.50, .85, noise(vec2(way * 4.2 + at.x * 31., l * 1.6)) * .72
+        + noise(vec2(way * 13., l * 5.)) * .36);
+      return bright * (streak * exp(-l / far * 2.6) * smoothstep(0., .05, l) * .8
+        + smoothstep(.055, .02, l));
+    }
     // 一轮满月。月面上深色的是月海，位置照着真的月亮摆：xy 在哪，zw 横竖各多大
     vec3 moon(vec3 c, vec3 d) {
       float glow = dot(uMoonlight, vec3(.333));
@@ -51,14 +60,22 @@ export function makeSky(shared) {
       seas[6] = vec4(-.60, .12, .27, .42);
       seas[7] = vec4(-.55, -.38, .12, .11);
       seas[8] = vec4(-.20, -.31, .22, .17);
-      vec2 rough = m + (vec2(fbm(m * 3.1), fbm(m * 3.1 + 9.)) - .5) * .22;
+      vec2 rough = m + (vec2(fbm(m * 3.1), fbm(m * 3.1 + 9.)) - .5) * .24
+        + (vec2(fbm(m * 13.), fbm(m * 13. + 5.)) - .5) * .07;
       float dark = 0.;
       for (int i = 0; i < 9; i++) dark = max(dark,
-        smoothstep(1.45, .45, length((rough - seas[i].xy) / seas[i].zw)));
-      float face = (1. - .42 * dark) * (.90 + .22 * (fbm(m * 7.) - .5)) * (1. - .22 * r * r);
-      face += .10 * smoothstep(.16, .02, length(m - vec2(-.07, -.66))); // 第谷环形山，月面上最亮的一点
-      vec3 lit = vec3(1.10, 1.05, .95) * face * glow * 1.5 + c * (1. - glow); // 刚升起来的时候淡，透着天色
-      return mix(c, lit, smoothstep(1.02, .97, r));
+        smoothstep(1.30, .62, length((rough - seas[i].xy) / seas[i].zw)));
+      dark *= .78 + .55 * (fbm(m * 5.5 + 3.) - .4); // 月海里头也有深有浅
+      float high = fbm(m * 9.) - .5, grit = fbm(m * 26.) - .5; // 高地坑坑洼洼
+      float face = (1. - .62 * dark) * (.84 + (.46 * high + .34 * grit) * (1. - .55 * dark))
+        * (1. - .22 * r * r * r);
+      // 几座年轻的环形山：砸出来的碎石溅成一道道亮纹。最亮的是南边的第谷，它的纹路能拉过半个月面
+      face += rays(m, vec2(-.07, -.66), 1.15, .20) + rays(m, vec2(-.33, .17), .34, .15)
+        + rays(m, vec2(-.61, .14), .24, .12) + rays(m, vec2(-.67, .40), .14, .16);
+      vec3 stone = mix(vec3(1.10, 1.05, .95), vec3(.96, 1.00, 1.04), dark); // 月海偏冷，高地偏暖
+      vec3 lit = stone * pow(max(face, 0.), 1.35) * glow * .98 + c * (1. - glow); // 刚升起来的时候淡，透着天色
+      float edge = max(fwidth(r), .004);
+      return mix(c, lit, smoothstep(1. + edge, 1. - edge, r));
     }
     void main() {
       vec3 d = normalize(vDir);

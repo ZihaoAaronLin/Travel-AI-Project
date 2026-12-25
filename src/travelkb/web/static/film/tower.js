@@ -49,7 +49,7 @@ function shell() {
   ]) {
     // 石柱：柱础、柱身、柱头
     m.prism(px, 0, pz, 0.92, 0.92, 0.34, 8, STONE, 0.5).prism(px, 0.34, pz, 0.92, 0.66, 0.16, 8, STONE, 0.5);
-    m.prism(px, 0.5, pz, 0.62, 0.58, 7, 20, STONE)
+    m.prism(px, 0.5, pz, 0.62, 0.58, 7, 20, STONE, 0, 0.32) // 花纹从 0.32 米处起：柱身每一段是整块石头，没有竖缝
       .prism(px, 7.5, pz, 0.62, 1.05, 0.5, 8, STONE, 0.5)
       .prism(px, 8, pz, 1.05, 1.05, 1.4, 8, STONE, 0.5);
   }
@@ -160,7 +160,7 @@ function solidMaterial(shared) {
   const look = [ // 颜色、粗糙、金属
     ['.085, .062, .044', '.60', '0.'],
     ['.30, .30, .31', '.34', '1.'],
-    ['.80, .47, .15', '.30', '1.'],
+    ['.66, .43, .17', '.30', '1.'],
     ['.115, .102, .090', '.88', '0.'],
     ['.050, .052, .056', '.48', '.4'],
   ]; // prettier-ignore
@@ -178,12 +178,16 @@ function solidMaterial(shared) {
     uniform float uMirror;
     varying vec3 vWorld, vN, vWall;
     // 石墙的高低：一块块错开的条石，中间凹进去的灰缝
+    // 边角磨圆了，不是一条直线；面上有斜着的凿痕和大大小小的麻点
     float blocks(vec2 p) {
       float row = floor(p.y / .62);
       vec2 g = vec2(p.x / 1.28 + mod(row, 2.) * .5, p.y / .62), f = abs(fract(g) - .5) * vec2(1.28, .62);
-      float gap = min(.64 - f.x, .31 - f.y);
-      return smoothstep(.0, .045, gap) * (.86 + .14 * hash(floor(g))) + .16 * fbm(p * 3.)
-        + .05 * noise(p * 21.);
+      float gap = min(.64 - f.x, .31 - f.y) - .030 * noise(p * 7. + 3.);
+      float face = smoothstep(.0, .040, gap), tilt = hash(floor(g)) - .5;
+      float chisel = noise(vec2(p.x * 9. + p.y * (18. + 20. * tilt), p.y * 7. - p.x * 3.));
+      float pits = smoothstep(.70, .86, noise(p * 19.)) + .6 * smoothstep(.72, .88, noise(p * 47.));
+      return face * (.90 + .16 * tilt + .10 * chisel - .11 * pits) + .16 * fbm(p * 3.)
+        + .03 * noise(p * 60.);
     }
     void main() {
       if (uMirror > .5 && vWorld.y < 0.) discard;
@@ -202,12 +206,23 @@ function solidMaterial(shared) {
         vec2 slope = vec2(blocks(p + vec2(.012, 0.)) - h, blocks(p + vec2(0., .012)) - h) / .012;
         vec3 side = abs(N.z) > .5 ? vec3(1., 0., 0.) : normalize(cross(vec3(0., 1., 0.), N));
         N = normalize(N - (side * slope.x + vec3(0., 1., 0.) * slope.y) * .052);
-        color *= .30 + .75 * h;
+        // 每块石头的颜色都差一点；缝里是黑的；墙上有一道道往下淌的水渍
+        vec2 g = floor(vec2(p.x / 1.28 + mod(floor(p.y / .62), 2.) * .5, p.y / .62));
+        float damp = smoothstep(.45, .80, noise(vec2(p.x * 1.7, p.y * .16)) * .7
+          + noise(vec2(p.x * 7., p.y * .5)) * .3);
+        color *= (.16 + .92 * h * h) * (.80 + .42 * hash(g + 11.)) * mix(1., .62, damp);
+        color = mix(color, color * vec3(1.10, 1.0, .86), hash(g + 4.));
       }
       if (kind == 0) color *= .6 + .8 * noise(vec2(vWall.x * 1.2, vWall.y * 26.)); // 木梁的纹路
+      if (kind == 2 && abs(N.y) > .7) { // 铜轮的平面是车出来的：一圈一圈的细纹，斜看会亮成一片扇面
+        vec2 out_ = normalize(vWall.xy + 1e-4);
+        float groove = sin(length(vWall.xy) * 170.) * smoothstep(1., .35, fwidth(length(vWall.xy)) * 170.);
+        N = normalize(N + vec3(out_.x, 0., -out_.y) * groove * .16);
+        color *= .72 + .20 * groove;
+      }
       rough = clamp(rough + (wear - .5) * .26, .12, .95);
       vec3 c = lit(vWorld, N, V, color, rough, metal_);
-      float edge = pow(1. - max(dot(N, V), 0.), 5.);
+      float edge = grazing(N, V, 5.);
       vec3 F = mix(vec3(.04), color, metal_);
       c += (F + (1. - F) * edge * (1. - rough)) * room(reflect(-V, N), rough);
       c += color * (1. - metal_ * .8) * (vec3(.10, .095, .10) * (.62 - .38 * N.y)
@@ -415,7 +430,7 @@ function makeFloor(shared) {
         sum += w;
       }
       back /= sum;
-      float gloss = .035 + .965 * pow(1. - max(dot(N, V), 0.), 5.);
+      float gloss = .035 + .965 * grazing(N, V, 5.);
       vec3 c = back * gloss * (1.9 - rough * 1.6) + room(reflect(-V, N), rough) * gloss * .5;
 
       c += lit(vWorld, N, V, color * 2.4, rough, 0.)

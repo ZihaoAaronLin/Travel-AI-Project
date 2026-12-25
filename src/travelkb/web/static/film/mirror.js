@@ -30,12 +30,15 @@ export function makeMirror(shared, {blurry = false, sharp = 0.5} = {}) {
 
     const shown = hide.filter(thing => thing.visible);
     for (const thing of shown) thing.visible = false;
+    const scale = shared.uScale.value;
+    shared.uScale.value = target.height; // 星星有多大是按画面有几个像素高算的，倒影图小一些，星星也得跟着小
     shared.uMirror.value = 1; // 告诉着色器：现在拍的是倒影，水面以下的别画
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, flipped);
     renderer.setRenderTarget(null);
     shared.uMirror.value = 0;
+    shared.uScale.value = scale;
     for (const thing of shown) thing.visible = true;
   }
 

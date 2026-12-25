@@ -109,7 +109,7 @@ function metalMaterial(shared, card, color, rough) {
       float wear = fbm(vLocal.xz * 1.3 + vLocal.y);
       vec3 F0 = vec3(${color.join(', ')}) * (.74 + .4 * wear);
       float rough = ${rough.toFixed(2)} + wear * .16;
-      vec3 F = F0 + (1. - F0) * pow(1. - max(dot(N, V), 0.), 5.) * (1. - rough);
+      vec3 F = F0 + (1. - F0) * grazing(N, V, 5.) * (1. - rough);
       vec3 c = F * studio(reflect(-V, N), rough);
       c += F0 * uCard * max(dot(N, normalize(vec3(-vWorld.x * .2, -vWorld.y, 11.))), 0.)
         * exp(-vWorld.y * vWorld.y * .018) * .05;
@@ -189,7 +189,7 @@ function enamel(uniforms) {
       vec3 V = normalize(cameraPosition - vWorld), N = normalize(vN);
       float hour = vUv.x * 24., y = vUv.y, soft = fwidth(hour) * 1.2, thin = fwidth(y);
       vec3 c = vec3(.006, .007, .010) + studio(reflect(-V, N), .06)
-        * (.04 + .8 * pow(1. - max(dot(N, V), 0.), 5.));
+        * (.04 + .8 * grazing(N, V, 5.));
       float open_ = uOpen.x < 0. ? 0. : smoothstep(uOpen.x - soft, uOpen.x + soft, hour)
         * smoothstep(uOpen.y + soft, uOpen.y - soft, hour);
       float late = open_ * smoothstep(uOpen.z - soft, uOpen.z + soft, hour);

@@ -20,6 +20,7 @@ import {STUDIO, makeMovement} from './movement.js';
 import {clamp, mix, smooth} from './track.js';
 
 const HIGH = 9; // 卡片多高（米），宽度跟着窗口的比例走
+const LIP = 0.13; // 卡片的黑漆边有多宽
 const RADIUS = 14; // 卡片离中轴多远
 const STEP = 1.22; // 下一张往右转多少（弧度，约 70 度）
 const PITCH = 7; // 下一张低多少
@@ -49,7 +50,7 @@ export function makeHall(stage) {
     clear(deck);
     wide = HIGH * aspect;
     const plate = new PlaneGeometry(wide, HIGH, 40, 20);
-    const frame = rim(wide + 0.16, HIGH + 0.16, 0.34, 0.22, 0.05).translate(0, 0, 0.03);
+    const frame = rim(wide + 0.09, HIGH + 0.09, 0.3, 0.12, 0.025).translate(0, 0, 0.03);
     cards = pictures.map(picture => makeCard(shared, picture, plate, frame, wide));
     deck.add(...cards.map(card => card.group));
   }
@@ -164,7 +165,7 @@ function makeCard(shared, picture, plate, frame, wide) {
   };
   const uniforms = {...shared, ...own};
   const group = new Group();
-  group.add(new Mesh(frame, glassMaterial(uniforms)), new Mesh(plate, pictureMaterial(uniforms)));
+  group.add(new Mesh(frame, lacquerMaterial(uniforms)), new Mesh(plate, pictureMaterial(uniforms)));
   return {group, own, texture, color: average(picture)};
 }
 
@@ -214,7 +215,7 @@ function pictureMaterial(uniforms) {
         return;
       }
       vec3 c = unfilm(pow(texture2D(uMap, vUv).rgb, vec3(2.2))) * mix(.42, mix(.95, 1., uZoom), uFocus);
-      float fres = pow(1. - max(dot(N, V), 0.), 4.);
+      float fres = grazing(N, V, 4.);
       vec3 R = reflect(-V, N);
       c += skyColor(normalize(vec3(R.x, abs(R.y) + .05, R.z))) * (fres * .8 + .012) * (1. - uZoom);
       gl_FragColor = vec4(c, 1.);
@@ -223,17 +224,20 @@ function pictureMaterial(uniforms) {
   });
 }
 
-function glassMaterial(uniforms) {
+// 边框是黑漆的，擦得很亮，只在倒角上走一线光；里沿嵌一根金丝，跟钟是一家的
+function lacquerMaterial(uniforms) {
   return new ShaderMaterial({
     uniforms,
     transparent: true,
     side: DoubleSide,
     vertexShader: `
     ${BEND}
+    attribute vec2 aEdge;
     varying vec3 vWorld, vN;
-    varying vec2 vPlace;
+    varying vec2 vPlace, vEdge;
     void main() {
       vPlace = position.xy;
+      vEdge = aEdge;
       vec4 w = modelMatrix * vec4(bend(position), 1.);
       vWorld = w.xyz;
       vN = normalize(mat3(modelMatrix) * normal);
@@ -247,23 +251,28 @@ function glassMaterial(uniforms) {
     uniform vec2 uSize;
     uniform float uFocus, uZoom;
     varying vec3 vWorld, vN;
-    varying vec2 vPlace;
+    varying vec2 vPlace, vEdge;
     void main() {
       vec3 V = normalize(cameraPosition - vWorld), N = normalize(vN);
       if (dot(N, V) < 0.) N = -N;
       vec3 R = reflect(-V, N);
-      float fres = .10 + pow(1. - max(dot(N, V), 0.), 3.) * .9;
-      // 玻璃边会导光：画面边缘的颜色顺着玻璃漏出来
-      vec3 leak = pow(textureLod(uMap, clamp(vPlace / uSize + .5, .02, .98), 5.).rgb, vec3(2.2));
-      vec3 c = vec3(.012, .015, .022) + studio(R, .10) * fres * .45 + leak * mix(.05, .25, uFocus);
-      c += vec3(.86, .88, .92) * mix(.02, .10, uFocus) * pow(1. - abs(dot(N, V)), 1.2);
-      gl_FragColor = vec4(c, 1. - smoothstep(.7, .99, uZoom)); // 快撑满画面时玻璃边隐去，切到片子才看不出接缝
+      // 画面的光漫到边框上，只有一点点
+      vec3 leak = pow(textureLod(uMap, clamp(vPlace / uSize + .5, .02, .98),
+        log2(float(textureSize(uMap, 0).y) / 22.)).rgb, vec3(2.2));
+      vec3 c = vec3(.0035, .0040, .0060) + studio(R, .05) * (.05 + .95 * grazing(N, V, 4.))
+        * mix(.30, .75, uFocus) + leak * .035 * uFocus;
+      float pixel = max(fwidth(vEdge.x), 1e-4), front = step(-.02, vEdge.y);
+      float wire = clamp((.009 + pixel * .5 - abs(vEdge.x + ${LIP.toFixed(2)} - .016)) / pixel, 0., 1.)
+        * front;
+      c = mix(c, vec3(.86, .62, .34) * (.10
+        + .75 * studio(reflect(-V, normalize(N + vec3(0., .35, 0.))), .30).g) * mix(.35, 1., uFocus), wire);
+      gl_FragColor = vec4(c, 1. - smoothstep(.7, .99, uZoom)); // 快撑满画面时边框隐去，切到片子才看不出接缝
     }
   `,
   });
 }
 
-// 玻璃卡片的边框：圆角矩形走一圈，截面是倒了角的。点要够密，卡片弯的时候边才跟得上
+// 卡片的边框：圆角矩形走一圈，截面是倒了角的，正面只有 LIP 那么窄。点要够密，卡片弯的时候边才跟得上
 function rim(w, h, r, depth, bevel) {
   const ring = [],
     x = w / 2 - r,
@@ -284,21 +293,23 @@ function rim(w, h, r, depth, bevel) {
     for (let i = 1; i < n; i++) ring.push([px + ((ex - cx) * i) / n, py + ((ey - cy) * i) / n, nx, ny]);
   }
   const profile = [
-      [-0.34, 0, 0, 1],
-      [-bevel, 0, 0.4, 0.9],
+      [-LIP, 0, 0, 1],
+      [-bevel, 0, 0.25, 0.97],
       [0, -bevel, 0.9, 0.4],
       [0, -depth + bevel, 0.9, -0.4],
       [-bevel, -depth, 0.4, -0.9],
-      [-0.34, -depth, 0, -1],
+      [-LIP, -depth, 0, -1],
     ],
     position = [],
     normal = [],
+    edge = [],
     index = [],
     P = profile.length;
   for (const [px, py, nx, ny] of ring)
     for (const [out, z, no, nz] of profile) {
       position.push(px + nx * out, py + ny * out, z);
       normal.push(nx * no, ny * no, nz);
+      edge.push(out, z);
     }
   for (let i = 0; i < ring.length; i++)
     for (let k = 0; k + 1 < P; k++) {
@@ -309,6 +320,7 @@ function rim(w, h, r, depth, bevel) {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
+  g.setAttribute('aEdge', new BufferAttribute(new Float32Array(edge), 2)); // [离外沿多远, 前后]
   g.setIndex(index);
   return g;
 }

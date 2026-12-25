@@ -154,7 +154,10 @@ const SHEET = /* glsl */ `
     // 弹到谱子上第几米了。24 个音弹完，剩下的线越退越快，一路退回月光里
     float playhead() {
       float beats = (uNow - ${FIRST} - .1) / ${BEAT}, over = max(beats - ${MELODY.length - 1}., 0.);
-      return ${START} + ${GAP} * beats + 5. * over * over;
+      return ${START} + ${GAP} * beats + 9. * over * over;
+    }
+    float finished() { // 弹完以后过了几拍
+      return (uNow - ${FIRST}) / ${BEAT} - ${MELODY.length - 1}.;
     }
   `;
 
@@ -186,6 +189,7 @@ function staffMaterial(uniforms) {
       float line = clamp((.030 + pixel * .5 - away) / pixel, 0., 1.) * clamp(.09 / pixel, .16, 1.);
       float played = playhead(), s = vPlace.x;
       float here = unrolled(s) * smoothstep(played - 5., played + 3., s); // 弹过去的那一段化掉
+      here *= smoothstep(4.4, .8, finished()); // 尾声的飘带飘起来，它就让位
       float glow = 1. + 2.2 * exp(-pow((s - played) * .14, 2.)) * step(${FIRST} - .4, uNow);
       // 银里透一点淡紫
       vec3 silver = mix(vec3(.62, .72, .90), vec3(.72, .66, 1.), .5 + .5 * sin(s * .045 - uTime * .5));

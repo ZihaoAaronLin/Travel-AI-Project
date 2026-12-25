@@ -33,6 +33,7 @@ const GRADE = {
     uExposure: {value: 1},
     uAspect: {value: 1.7},
     uTint: {value: 1}, // 调色用几成。作品集里的卡片已经调过一遍，放大到满屏时要收回来
+    uStep: {value: new Vector2()}, // 场景画得比屏幕细时，屏幕的一个像素里错开取四下，隔多远
   },
   vertexShader: `
     varying vec2 vUv;
@@ -44,6 +45,7 @@ const GRADE = {
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uTime, uFade, uShake, uExposure, uAspect, uTint;
+    uniform vec2 uStep;
     varying vec2 vUv;
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -56,10 +58,16 @@ const GRADE = {
     void main() {
       vec2 c = vUv - .5, q = c * vec2(uAspect, 1.) * .8;
       float r2 = dot(q, q);
-      vec2 off = c * (.0003 + uShake * .003) * (1. + r2 * 4.);
-      vec3 x = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g,
-        texture2D(tDiffuse, vUv - off).b);
-      x = aces(x * uExposure);
+      vec2 off = c * uShake * .003 * (1. + r2 * 4.);
+      // 先压亮度，再取平均。反过来的话，一个特别亮的点会把旁边几个全带白，边又毛了
+      vec3 x = vec3(0.);
+      int taps = uStep.x > 0. ? 4 : 1;
+      for (int i = 0; i < taps; i++) {
+        vec2 at = vUv + (vec2(i & 1, i >> 1) - .5) * uStep;
+        x += aces(uExposure * vec3(texture2D(tDiffuse, at + off).r, texture2D(tDiffuse, at).g,
+          texture2D(tDiffuse, at - off).b));
+      }
+      x /= float(taps);
       float l = dot(x, vec3(.2126, .7152, .0722));
       vec3 y = mix(vec3(l), x, .8) * mix(vec3(.90, .97, 1.08), vec3(1.04, 1., .93),
         smoothstep(.02, .55, l));
@@ -72,6 +80,24 @@ const GRADE = {
     }
   `,
 };
+
+// 辉光只要亮的地方。它的小图比场景粗好几倍，得把一格里的像素都看一遍，不然水面的碎光会一闪一闪
+const BRIGHT = `
+    uniform sampler2D tDiffuse;
+    uniform float luminosityThreshold, smoothWidth;
+    varying vec2 vUv;
+    void main() {
+      vec2 cell = 1. / vec2(textureSize(tDiffuse, 0)) * max(uFiner * .25, .5);
+      vec4 sum = vec4(0.);
+      for (int i = 0; i < 16; i++) {
+        vec3 c = texture2D(tDiffuse, vUv + (vec2(i & 3, i >> 2) - 1.5) * cell).rgb;
+        float v = dot(c, vec3(.2126, .7152, .0722));
+        sum += vec4(c * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, v), 1.) / (1.
+          + v);
+      }
+      gl_FragColor = vec4(sum.rgb / sum.a, 1.);
+    }
+  `;
 
 export function makeStage(canvas) {
   const renderer = new WebGLRenderer({
@@ -120,26 +146,39 @@ export function makeStage(canvas) {
     hall: {outdoors: true, haze: false, floor: null},
   };
   scene.add(sky, water.mesh, stars.group);
-  const target = new WebGLRenderTarget(4, 4, {type: HalfFloatType, samples: 4});
-  target.depthTexture = new DepthTexture(4, 4); // 体积雾要知道每个像素有多远
+  // 两张底片：场景永远画在 film 上，spare 只给后期倒一下手，不用多重采样也不用深度，省一半显存
+  const film = new WebGLRenderTarget(4, 4, {type: HalfFloatType, samples: 4});
+  film.depthTexture = new DepthTexture(4, 4); // 体积雾要知道每个像素有多远
+  const spare = new WebGLRenderTarget(4, 4, {type: HalfFloatType, depthBuffer: false});
   const haze = new HazePass(shared, camera);
-  const composer = new EffectComposer(renderer, target),
+  const composer = new EffectComposer(renderer, spare),
     bloom = new UnrealBloomPass(new Vector2(4, 4), 0.1, 0.8, 1.1),
     grade = new ShaderPass(GRADE);
+  composer.renderTarget2 = film;
+  bloom.highPassUniforms.uFiner = {value: 1};
+  bloom.materialHighPassFilter.fragmentShader = `uniform float uFiner;${BRIGHT}`;
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(haze);
   composer.addPass(bloom);
   composer.addPass(grade);
 
-  function resize(width, height, ratio) {
-    renderer.setPixelRatio(ratio);
+  // ratio：场景画多细，页面上一个点横竖各几个像素；screen：屏幕上一个点有几个真像素。
+  // 场景可以比屏幕细，最后一道再缩回屏幕那么大。倒影、辉光、体积雾本来就是糊的，跟着屏幕走就够了
+  function resize(width, height, ratio, screen = ratio) {
+    const real = Math.min(ratio, screen);
+    renderer.setPixelRatio(real);
     renderer.setSize(width, height, false);
+    film.samples = ratio > screen ? 2 : 4; // 已经比屏幕细了，多重采样可以少一半
     composer.setPixelRatio(ratio);
     composer.setSize(width, height);
-    mirrors.forEach(mirror => mirror.resize(width * ratio, height * ratio));
+    bloom.setSize(width, height); // 大小固定，光晕在哪台机器上都一样宽
+    bloom.highPassUniforms.uFiner.value = ratio * 2;
+    haze.setSize(width * Math.min(real, 1.75), height * Math.min(real, 1.75));
+    mirrors.forEach(mirror => mirror.resize(width * real, height * real));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     grade.uniforms.uAspect.value = width / height;
+    grade.uniforms.uStep.value.set(1 / width, 1 / height).multiplyScalar((1 - real / ratio) / real);
     shared.uScale.value = height * ratio;
   }
   const aspect = () => grade.uniforms.uAspect.value; // 窗口宽高比。作品集挪镜头时，相机自己的 aspect 会变，不能用
@@ -188,6 +227,8 @@ export function makeStage(canvas) {
     water.mesh.visible = place.floor === water;
     if (water.mesh.visible) water.ready(renderer, camera, dt, shared.uScale.value);
     place.floor?.mirror.reflect(renderer, scene, camera, [place.floor.mesh]);
+    composer.readBuffer = film; // 上一帧倒过手，换回来
+    composer.writeBuffer = spare;
     composer.render();
   }
   // 鼠标在屏幕上从 a 划到 b（都是 -1 到 1，y 朝下）：换算成从水面哪儿划到哪儿，沿路轻轻按几下

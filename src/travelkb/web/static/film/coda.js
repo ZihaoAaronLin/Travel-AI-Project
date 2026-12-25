@@ -236,15 +236,15 @@ function haloMaterial(uniforms) {
       float drawn = smoothstep(0., .12, uHalo * 1.12 - fract(a + uTime * .006)); // 顺着圈画出来
       float hours = abs(fract(a * 12. + .5) - .5) / 12. * 6.2831853 * RING,
         minutes = abs(fract(a * 60. + .5) - .5) / 60. * 6.2831853 * 5.6;
-      float ring = thin(r - RING, .035);
+      float ring = thin(r - RING, .014) + .35 * thin(r - RING + .22, .006); // 一粗一细两根金丝，都细得像头发
       // 像素不够就不画刻度
       float ticks = step(5.42, r) * step(r, 5.78)
-        * clamp((.03 + fwidth(minutes) * .5 - minutes) / max(fwidth(minutes), 1e-4), 0., 1.) * .30
+        * clamp((.014 + fwidth(minutes) * .5 - minutes) / max(fwidth(minutes), 1e-4), 0., 1.) * .20
         * smoothstep(.13, .06, fwidth(r));
-      float gems = exp(-(hours * hours + (r - RING) * (r - RING)) * 34.) * 1.5;
-      float haze = exp(-pow((r - RING) * 1.5, 2.)) * .10;
+      float gems = exp(-(hours * hours + (r - RING) * (r - RING)) * 90.) * .95;
+      float haze = exp(-pow((r - RING) * 1.5, 2.)) * .045;
       vec3 gold = vec3(1.15, .80, .42), pale = vec3(.86, .80, 1.10);
-      vec3 c = gold * (ring * 1.05 + haze) + mix(gold, pale, .45) * gems + pale * ticks;
+      vec3 c = gold * (ring * .80 + haze) + mix(gold, pale, .45) * gems + pale * ticks;
       gl_FragColor = vec4(c * drawn * (1. - .4 * uMirror) * (.94 + .06 * sin(uTime * 1.1)), 1.);
     }
   `,
