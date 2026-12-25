@@ -7,8 +7,8 @@ import {makeGlyphs} from './glyphs.js';
 import {bump, clamp, easeOut, mix, ramp, smooth} from './track.js';
 
 const HERO = {x: -17, y: 5.8, z: -6, turn: 0.2}; // 那座钟立在哪、朝哪偏一点
-const SOURCE = [-134, 262, -238]; // 银河从天上哪儿来
-const PATH = [[-190, 420, -320], [-134, 258, -238], [-70, 100, -132], [-22, 12, -26], [16, 1.4, 34], [70, 0.8, 70]]; // prettier-ignore
+const SOURCE = [-106, 171, -238]; // 光源在天上哪儿：画面左上方，全场最亮的一点
+const PATH = [[-160, 262, -330], SOURCE, [-62, 70, -128], [-20, 10, -20], [16, 1.4, 34], [70, 0.8, 70]]; // prettier-ignore
 
 export function makeLanding(stage, dial) {
   const {scene, camera, shared} = stage;
@@ -75,7 +75,7 @@ export function makeLanding(stage, dial) {
     stars.setPath(PATH);
     const amount = smooth(ramp(t, 0.4, 3.4)) * mix(1, 0.62, solid) * (1 + wait * 0.2) * (1 - pull * 0.5); // 钟出来以后，星星就退到后面去
     stars.setRiver({
-      amount: amount * 0.62,
+      amount: amount * 0.7,
       width: 27,
       focus: 62,
       speed: 0.034,
@@ -89,7 +89,7 @@ export function makeLanding(stage, dial) {
       to[0] / far,
       to[1] / far,
       to[2] / far,
-      0.42 * smooth(ramp(t, 0, 4)),
+      0.54 * smooth(ramp(t, 0, 4)),
     );
   }
 

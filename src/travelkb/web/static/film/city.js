@@ -27,10 +27,10 @@ const rnd = n => {
 // 每座城市：[模型, 离岸多远, 底座高度, 射灯多亮, 朝向修正]，左岸和右岸各一两个
 const CITY = {
   Budapest: {
-    right: [[parliament, 62, 3, 1.25]],
+    right: [[parliament, 62, 3, 0.8]],
     left: [
-      [castle, 128, 52, 1.0],
-      [bastion, 112, 48, 1.1],
+      [castle, 128, 52, 0.75],
+      [bastion, 112, 48, 0.8],
     ],
   },
   Vienna: {right: [[stephansdom, 86, 3, 1.0]], left: []},

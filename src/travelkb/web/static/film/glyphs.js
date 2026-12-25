@@ -164,7 +164,7 @@ function paperMaterial(shared, atlas) {
         + 3. - end * 26.);
       float arc = sin(go * 3.14159);
       vec3 p = mix(home, orbit, go) + vec3(arc * (aSeed.z - .5) * 7., arc * (3. + aSeed.w * 5.), arc * 5.);
-      float size = mix(aHome.z, 1.15 + .75 * aSeed.x, go) * mix(1., .2, end) * (1. + aName * uLight * .9);
+      float size = mix(aHome.z, 1.15 + .75 * aSeed.x, go) * mix(1., .2, end) * (1. + aName * uLight * .25);
       vec4 v = viewMatrix * vec4(p, 1.);
       float spin = go * (1. - go) * 1.6 * (aSeed.x - .5) + end * (aSeed.z - .5);
       v.xy += mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * position.xy * size;

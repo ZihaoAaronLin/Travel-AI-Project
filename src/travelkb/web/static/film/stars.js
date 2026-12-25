@@ -177,13 +177,13 @@ function riverMaterial(shared, stir) {
       gl_Position = push(projectionMatrix * at, aSeed.w);
       float depth = max(-at.z, .1);
       // 多数是一两个像素的细尘，少数几颗特别亮；离镜头很近的虚成光斑
-      float blur = clamp((uFocus / depth - 1.) * .45, 0., 1.);
+      float blur = clamp((uFocus / depth - 1.) * .45, 0., 1.) * (1. - spill); // 摊在水面上的不虚，不然像脏点
       float rare = pow(fract(aSeed.w * 13.), 26.), near = clamp(uFocus * .8 / depth, .75, 3.);
       float px = uScale / 720. * (.86 + .4 * dice + 1.3 * rare) * near * (1. + blur * blur * 5.);
       gl_PointSize = clamp(px, 1., 120.);
       vSoft = smoothstep(.2, .7, blur);
       // 源头亮到发白，往下慢慢暗成一颗一颗
-      float bright = (.26 + 1.3 * exp(-u * 7.5) + 1.2 * rare) * (loose ? .75 : 1.) * smoothstep(0., .03, u)
+      float bright = (.24 + 2.1 * exp(-u * 9.) + 1.2 * rare) * (loose ? .75 : 1.) * smoothstep(0., .03, u)
         * smoothstep(1., .84, u);
       bright = mix(bright * mix(1., .55, smoothstep(.55, .9, u)), .20, go) * mix(1., .12, spill);
       float twinkle = .84 + .16 * sin(uTime * (.6 + aSeed.x * 2.) + aSeed.y * 70.);

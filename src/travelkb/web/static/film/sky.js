@@ -49,8 +49,9 @@ export function makeSky(shared) {
         vec3 side = normalize(cross(uShaft.xyz, vec3(0., 1., .2))), upv = cross(side, uShaft.xyz);
         float a = atan(dot(d, side), dot(d, upv));
         float rays = .55 + .45 * fbm(vec2(a * 3.2, uTime * .05)) + .25 * noise(vec2(a * 11., uTime * .09));
-        c += uShaft.w * (vec3(.045, .085, .165) * pow(k, 5.) * rays
-          + vec3(.10, .17, .29) * pow(k, 22.) * .7 + vec3(.55, .70, .90) * pow(k, 160.) * .9);
+        c += uShaft.w * (vec3(.050, .092, .175) * pow(k, 5.) * rays
+          + vec3(.12, .19, .31) * pow(k, 26.) * (.5 + .5 * rays) + vec3(.50, .66, .92) * pow(k, 190.) * .8
+          + vec3(.92, 1.04, 1.24) * pow(k, 1400.) * 1.5);
       }
       // 太阳
       float s = max(dot(d, uSunDir), 0.);
