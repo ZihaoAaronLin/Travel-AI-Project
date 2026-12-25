@@ -138,6 +138,15 @@ def test_other_websites_cannot_load_the_files(http):  # noqa: F811
     assert http.get("/static/page.js", headers={"host": "evil.example"}).status_code == 400
 
 
+def test_new_code_is_used_right_after_an_update(http):  # noqa: F811
+    # git pull 之后，浏览器不能还拿着旧脚本。每次都来问一声，没变就只回一句「没变」
+    first = http.get("/static/page.js")
+    again = http.get("/static/page.js", headers={"if-none-match": first.headers["etag"]})
+
+    assert first.headers["cache-control"] == "no-cache"
+    assert again.status_code == 304
+
+
 # ---- 页面的规矩 ----
 
 

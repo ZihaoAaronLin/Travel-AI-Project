@@ -17,7 +17,7 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -39,6 +39,15 @@ CSP = (
     "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
+
+
+class FreshFiles(StaticFiles):
+    """浏览器每次都来问一声文件变没变。不写这句它会自己留着用，更新代码后新旧脚本就混在一起。"""
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 class NewAudit(BaseModel):
@@ -93,7 +102,7 @@ def create_app(
     return Starlette(
         routes=[
             Route("/", page),
-            Mount("/static", StaticFiles(directory=STATIC)),
+            Mount("/static", FreshFiles(directory=STATIC)),
             Route("/api/sample", get_sample),
             Route("/api/audits", desk.open, methods=["POST"]),
             Route("/api/audits/{id}/choices", desk.choose, methods=["POST"]),

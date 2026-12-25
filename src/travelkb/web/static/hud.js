@@ -202,7 +202,7 @@ export function makeHud(acts) {
     const hour = ((shot.hour % 24) + 24) % 24;
     setClock(untimed ? '--:--' : `${two(hour)}:${two((hour % 1) * 60)}`);
     if (!beat) return;
-    if (t > beat.to + 0.5 || t < beat.from) return shown && clearSign();
+    if (t > beat.to + 0.5 || t < beat.from) return $('sign').className && clearSign(); // 在路上：什么字都不留
     if (shown !== beat.stop.key) stopSign(beat.stop);
     if (!judged && t >= beat.verdict) judge(beat.stop);
   }

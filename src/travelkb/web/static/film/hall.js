@@ -37,7 +37,6 @@ export function makeHall(stage) {
   let stops = []; // 每张卡片是哪一站；最后一张是整部片子的结尾，没有站
   let before = 0;
   let narrow = 0; // 窗口比方的还窄：1。这时正面那张放正中，镜头往后退
-  const wrap = i => ((i % cards.length) + cards.length) % cards.length;
   let wide = 16;
   root.visible = false;
   root.add(movement.group, deck);
@@ -55,27 +54,18 @@ export function makeHall(stage) {
     deck.add(...cards.map(card => card.group));
   }
 
-  // scroll：转到第几张，可以是小数；speed：转得多快；zoom：0 平时，1 正面那张撑满画面；t：秒；endless：首尾相接，一直转
-  function show(scroll, speed, zoom, t, pointer = {x: 0, y: 0}, endless = false) {
+  // scroll：转到第几张，可以是小数；speed：转得多快；zoom：0 平时，1 正面那张撑满画面；t：秒
+  function show(scroll, speed, zoom, t, pointer = {x: 0, y: 0}) {
+    const front = clamp(Math.round(scroll), 0, cards.length - 1);
     root.visible = true;
     movement.turn(scroll * PITCH * 0.55, -scroll * 0.5 + t * 0.012, t);
-    movement.drum.show(stops[wrap(Math.round(scroll))] ?? null, t - before);
+    movement.drum.show(stops[front] ?? null, t - before);
     before = t;
     narrow = clamp((1.3 - stage.aspect()) / 0.6);
-    glow(scroll, zoom);
-    cards.forEach((card, i) => lay(card, distance(i, scroll, endless), speed, zoom));
+    movement.uniforms.uCard.value = cards[front].color.map(c => c * 3 * (1 - zoom)); // 正面那张的平均颜色，映到机芯的金属上
+    cards.forEach((card, i) => lay(card, i - scroll, speed, zoom));
     aim(zoom, t, pointer);
     light(zoom, t);
-  }
-
-  // 正面那张卡片的平均颜色，映到机芯的金属上
-  function glow(scroll, zoom) {
-    movement.uniforms.uCard.value = cards[wrap(Math.round(scroll))].color.map(c => c * 3 * (1 - zoom));
-  }
-
-  function distance(i, scroll, endless) {
-    const n = cards.length;
-    return endless ? ((((i - scroll + n / 2) % n) + n) % n) - n / 2 : i - scroll;
   }
 
   // away：离正面还差几张
