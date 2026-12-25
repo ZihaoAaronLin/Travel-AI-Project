@@ -821,6 +821,8 @@ dependencies = [
     { name = "pydantic" },
     { name = "python-dateutil" },
     { name = "pyyaml" },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -836,6 +838,8 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2" },
     { name = "python-dateutil" },
     { name = "pyyaml" },
+    { name = "starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata.requires-dev]

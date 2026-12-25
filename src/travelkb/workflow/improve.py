@@ -10,6 +10,7 @@ import time
 from collections import Counter
 from typing import Any
 
+import anyio
 from pydantic import BaseModel, Field, ValidationError
 
 from travelkb.workflow.extract import Llm
@@ -72,7 +73,7 @@ async def improve(report: Report, llm: Llm, client: Any, trace: Trace | None = N
     while best.counts["BLOCKER"] and rounds < MAX_ROUNDS:
         rounds += 1
         brief = await _brief(tools, best, rejected)
-        edits, rejected = _ask(llm, brief, trace)
+        edits, rejected = await _ask(llm, brief, trace)
         if not edits and not rejected:
             break  # 模型没主意了，再问也一样
 
@@ -152,10 +153,11 @@ def _hours(verdict: dict) -> dict:
     return {name: verdict[name] for name in ("open", "close", "last_entry")}
 
 
-def _ask(llm: Llm, brief: dict, trace: Trace | None) -> tuple[list[Edit], list[str]]:
+async def _ask(llm: Llm, brief: dict, trace: Trace | None) -> tuple[list[Edit], list[str]]:
     started = time.monotonic()
     text = json.dumps(brief, ensure_ascii=False, indent=1)
-    answer = llm(INSTRUCTIONS, text, EditList.model_json_schema())
+    schema = EditList.model_json_schema()
+    answer = await anyio.to_thread.run_sync(llm, INSTRUCTIONS, text, schema)  # 等的时候不卡住网页
     if trace:
         ms = round((time.monotonic() - started) * 1000)
         trace({"tool": "improve", "input": brief, "output": answer, "ms": ms})
