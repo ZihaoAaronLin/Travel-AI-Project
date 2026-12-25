@@ -115,11 +115,16 @@ const DRAW = {
   eight: g => digit(g, '8'),
   dash: g => bar(g, 0, 0, 2.1, 0.13), // 加线
   barline: g => bar(g, 0, 0, 0.13, 4),
+  star: g => shape(g, [0, 3.6], [0.22, 0.6, 0.6, 0.22, 3.6, 0], [0.6, -0.22, 0.22, -0.6, 0, -3.6], [-0.22, -0.6, -0.6, -0.22, -3.6, 0], [-0.6, 0.22, -0.22, 0.6, 0, 3.6]), // prettier-ignore
 };
 const NAMES = Object.keys(DRAW);
 export const cellOf = name => [NAMES.indexOf(name) % GRID, Math.floor(NAMES.indexOf(name) / GRID)];
 
-export function engrave() {
+// 一张图大家共用，只画一次
+let made = null;
+export const engrave = () => (made ??= draw());
+
+function draw() {
   const canvas = Object.assign(document.createElement('canvas'), {width: GRID * CELL, height: GRID * CELL});
   const g = canvas.getContext('2d');
   g.fillStyle = '#000';

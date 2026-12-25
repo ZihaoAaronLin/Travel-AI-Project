@@ -24,13 +24,25 @@ B4 B4 A#4 G#4 Fx4 G#4
 A#4 D#4
 """.split()
 
+# 同一段的左手和弦：第几个旋律音底下，按哪几个键
+LEFT_HAND = {
+    5: "G#3 D#4 B4",
+    8: "B3 G#4 D#5",
+    11: "D#4 A#4 Fx5",
+    14: "Fx4 A#4",
+    17: "G#4",
+    20: "B3 Cx4 E#4",
+    23: "D#4 Fx4",
+}
+
 ASK = """
-import {MELODY, BELLS, BARS, STRIKES, frequency, staffStep} from './score.js';
+import {MELODY, BELLS, BARS, STRIKES, HARP, CODA, SOUNDS, frequency, staffStep} from './score.js';
 const notes = MELODY.map((note, i) => {
   return {note, bell: BELLS[i], at: STRIKES[i], hz: frequency(note), step: staffStep(note)};
 });
 const [e, f] = [staffStep('E4'), staffStep('F5')];
-console.log(JSON.stringify({notes, bars: BARS, a: frequency('A4'), e, f}));
+const more = {harp: HARP, coda: CODA, sounds: SOUNDS.map(({at, kind}) => ({at, kind}))};
+console.log(JSON.stringify({notes, bars: BARS, a: frequency('A4'), e, f, ...more}));
 """
 
 
@@ -72,3 +84,19 @@ def test_pitch_and_place_on_the_staff(score):
     assert first["hz"] == pytest.approx(622.25, abs=0.01)
     assert first["hz"] == pytest.approx(last["hz"] * 2)  # 从 D#5 开头，落在低八度的 D#4 上
     assert (first["step"], last["step"]) == (6, -1)
+
+
+def test_the_harp_plays_the_left_hand_as_printed(score):
+    assert {int(k): " ".join(v) for k, v in score["harp"].items()} == LEFT_HAND
+
+
+def test_the_coda_waits_for_the_last_note(score):
+    coda, last = score["coda"], score["notes"][-1]["at"]
+    assert last < coda["rises"] < coda["halo"] < coda["gone"]
+
+
+def test_everything_that_sounds_is_in_order_and_nothing_is_left_out(score):
+    sounds = score["sounds"]
+    assert [one["at"] for one in sounds] == sorted(one["at"] for one in sounds)
+    count = {kind: sum(one["kind"] == kind for one in sounds) for kind in ("strike", "harp")}
+    assert count == {"strike": 24, "harp": 8}  # 左手 7 个和弦，加上收尾那一把

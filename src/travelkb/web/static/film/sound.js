@@ -204,15 +204,64 @@ export function makeSound(ctx, out = ctx.destination) {
       o.stop(at + len + 0.1);
     }
   }
-  // 《钟》的一个音，像小钢片琴；半拍以后，跟一声高音小铃
-  function strike(note, high, at, half) {
+  // ---- 开场的《钟》----
+
+  // 一个旋律音，像小钢片琴；半拍以后，跟一声高音小铃
+  function strike({notes: [note, high]}, at, half) {
     tone(note, at, {len: 1.8, gain: 0.24, type: 'triangle', attack: 0.004, echo: 0.8});
     tone(note * 2, at, {len: 1, gain: 0.08, echo: 0.8});
     tone(note * 5.02, at, {len: 0.16, gain: 0.03, attack: 0.002, echo: 0.5}); // 槌子碰上去那一下
     bell(high, at + half, 0.034, 1.2);
   }
+  // 左手的和弦，竖琴从低到高拨过去。slow：慢慢划一把
+  function harp({notes, slow}, at) {
+    notes.forEach((note, i) => {
+      const when = at + i * (slow ? 0.11 : 0.03);
+      tone(note, when, {len: slow ? 4.2 : 2.4, gain: 0.1, type: 'triangle', attack: 0.003, echo: 0.9});
+      tone(note * 2, when, {len: 1.1, gain: 0.03, attack: 0.002, echo: 0.9});
+    });
+  }
+  // 没有词的和声，唱「啊」：锯齿波过三个共鸣峰，就有了嗓子的样子；两股差一点点，像不止一个人
+  function voices({notes, long}, at) {
+    for (const note of notes)
+      for (const cents of [-7, 6]) {
+        const [o, sway, depth, v] = [ctx.createOscillator(), ctx.createOscillator(), ctx.createGain(), ctx.createGain()]; // prettier-ignore
+        o.type = 'sawtooth';
+        o.frequency.value = note * 2 ** (cents / 1200);
+        sway.frequency.value = 4.9 + cents * 0.02; // 颤音
+        depth.gain.value = note * 0.004;
+        sway.connect(depth);
+        depth.connect(o.frequency);
+        for (const [f, q, g] of [
+          [740, 4, 1],
+          [1180, 6, 0.55],
+          [2650, 8, 0.2],
+        ]) {
+          // prettier-ignore
+          const [mouth, part] = [ctx.createBiquadFilter(), ctx.createGain()];
+          mouth.type = 'bandpass';
+          mouth.frequency.value = f;
+          mouth.Q.value = q;
+          part.gain.value = g;
+          o.connect(mouth);
+          mouth.connect(part);
+          part.connect(v);
+        }
+        const loud = (long > 5 ? 0.62 : 0.34) / Math.sqrt(notes.length); // 垫底的轻一点，最后那个长和弦放开
+        v.gain.setValueAtTime(0, at);
+        v.gain.linearRampToValueAtTime(loud, at + Math.min(1.1, long * 0.45));
+        v.gain.setValueAtTime(loud, at + long * 0.75);
+        v.gain.linearRampToValueAtTime(0, at + long + 1.2);
+        send(v, 0.5, 1);
+        for (const one of [o, sway]) {
+          one.start(at);
+          one.stop(at + long + 1.3);
+        }
+      }
+  }
+  const PARTS = {strike, harp, voices};
   return {
-    strike,
+    perform: (one, at, half) => PARTS[one.kind](one, at, half),
     play(name, at = ctx.currentTime + 0.01) {
       cue[name]?.(at);
     },

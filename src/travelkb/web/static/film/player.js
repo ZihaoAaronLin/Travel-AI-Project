@@ -8,7 +8,7 @@ import {drawCard} from './card.js';
 import {makeFilm} from './film.js';
 import {makeHall} from './hall.js';
 import {makeLanding} from './landing.js';
-import {BEAT, BELLS, MELODY, STRIKES, frequency} from './score.js';
+import {BEAT, CODA, SOUNDS} from './score.js';
 import {makeSound} from './sound.js';
 import {makeStage} from './stage.js';
 import {clamp, mix, ramp, smooth} from './track.js';
@@ -114,16 +114,11 @@ export function makePlayer(canvas, curtain, on) {
   // 开场从第 from 秒走到第 to 秒，这一小段里该响的音。提前 0.12 秒排好：画面掉几帧，拍子也不会乱
   function chime(from, to) {
     if (!ringing || !sound || S.busy !== null) return;
-    STRIKES.forEach((at, i) => {
-      const wait = at - to;
-      if (at <= from + 0.12 || wait > 0.12) return;
-      sound.strike(
-        frequency(MELODY[i]),
-        frequency(BELLS[i]),
-        context.currentTime + Math.max(wait, 0),
-        BEAT / 2,
-      );
-    });
+    for (const one of SOUNDS) {
+      const wait = one.at - to;
+      if (one.at > from + 0.12 && wait <= 0.12)
+        sound.perform(one, context.currentTime + Math.max(wait, 0), BEAT / 2);
+    }
   }
   const watch = makeWatch(works, play, on);
 
@@ -159,7 +154,7 @@ export function makePlayer(canvas, curtain, on) {
   function home() {
     cut(() => {
       S.busy = S.done = S.next = null;
-      S.since = S.clock - 14; // 已经看过一遍，不用再等钟拼起来
+      S.since = S.clock - CODA.gone - 1; // 已经看过一遍，不用再等钟拼起来
       enter('landing');
     });
   }

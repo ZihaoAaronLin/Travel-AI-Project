@@ -187,8 +187,9 @@ function staffMaterial(uniforms) {
       float played = playhead(), s = vPlace.x;
       float here = unrolled(s) * smoothstep(played - 5., played + 3., s); // 弹过去的那一段化掉
       float glow = 1. + 2.2 * exp(-pow((s - played) * .14, 2.)) * step(${FIRST} - .4, uNow);
-      gl_FragColor = vec4(vec3(.62, .72, .90) * line * here * glow * .85 * (1. - .45 * uMirror) * uHush,
-        1.);
+      // 银里透一点淡紫
+      vec3 silver = mix(vec3(.62, .72, .90), vec3(.72, .66, 1.), .5 + .5 * sin(s * .045 - uTime * .5));
+      gl_FragColor = vec4(silver * line * here * glow * .85 * (1. - .45 * uMirror) * uHush, 1.);
     }
   `,
   });

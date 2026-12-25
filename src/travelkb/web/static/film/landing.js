@@ -8,8 +8,9 @@ import {random} from './crowd.js';
 import {makeLantern} from './fx.js';
 import {GOLD, makeGate} from './gate.js';
 import {makeGlyphs} from './glyphs.js';
+import {makeCoda} from './coda.js';
 import {makeNotes} from './notes.js';
-import {BEAT, FIRST, MELODY, STRIKES} from './score.js';
+import {BEAT, CODA, FIRST, MELODY, STRIKES} from './score.js';
 import {bump, clamp, easeOut, mix, ramp, smooth} from './track.js';
 
 const HERO = {x: -21, y: 5.8, z: -6, turn: 0.24}; // 那座钟立在哪、朝哪偏一点
@@ -27,10 +28,11 @@ export function makeLanding(stage, dial) {
   const glyphs = makeGlyphs(shared);
   const lantern = makeLantern(shared);
   const notes = makeNotes(shared);
+  const coda = makeCoda(shared);
   hero.group.position.set(HERO.x, HERO.y, HERO.z);
   hero.group.rotation.y = HERO.turn;
   const banks = makeBanks(shared, [{city: 'Budapest', from: 330, to: -700}], [BRIDGE]);
-  root.add(banks, hero.group, glyphs.mesh, lantern.mesh, notes.group);
+  root.add(banks, hero.group, glyphs.mesh, lantern.mesh, notes.group, coda.group);
   root.visible = false;
   scene.add(root);
 
@@ -60,6 +62,7 @@ export function makeLanding(stage, dial) {
     turnClock(now);
     floatLantern(now);
     unroll(now, room);
+    crown(now);
     gatherSilver(now);
     flyLetters(now, busy !== null);
     aim(now, pointer);
@@ -122,6 +125,18 @@ export function makeLanding(stage, dial) {
     u.uSqueeze.value = squeeze;
     u.uFar.value = side + Math.tan(angleAt(moon, side)) * (EYE.z + 320) - mix(HERO.x, 19, squeeze);
     stage.stars.setPath(PATH.map(([x, y, z]) => [mix(HERO.x, x, squeeze), y, z])); // 碎银顺着谱子走
+  }
+
+  // 尾声：谱线飘起来绕钟一圈，在钟顶收成光环。光环留着，等字都被吸进钟心时一起隐去
+  function crown({t, wait, pull}) {
+    const u = coda.uniforms;
+    const far = notes.uniforms.uSqueeze.value;
+    coda.group.visible = t > CODA.rises;
+    u.uNow.value = t;
+    u.uHush.value = 1 - smooth(ramp(wait, 0, 0.6));
+    u.uCenter.value.copy(hero.group.position);
+    u.uFrom.value.set(mix(HERO.x, 32, far), 3, -25); // 谱子弹完时剩下的那一头
+    u.uHalo.value = smooth(ramp(t, CODA.halo - 0.4, CODA.halo + 1.8)) * (1 - smooth(ramp(pull, 0, 0.4)));
   }
 
   // 碎银跟着音符走，也是按钟点一格一格聚成钟圈
