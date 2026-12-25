@@ -15,6 +15,14 @@ body[data-scene=hall] #screen:active{cursor:grabbing}
 body:not([data-scene=board]) ::selection{background:var(--gold);color:#111}
 body:not([data-scene=board]) :focus-visible{outline:1px solid var(--gold);outline-offset:4px}
 
+/* 脚本还没跑起来时盖一层黑，免得黄色的时刻表闪一下。六秒还没动静，多半是脚本坏了，说一声 */
+body[data-scene=loading]::before{content:"页面没有跑起来，刷新试试";position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#000;
+  color:transparent;font-size:15px;animation:confess 0s 6s forwards}
+@keyframes confess{to{color:var(--ivory)}}
+/* 开场：画面从黑里亮起来，字晚一点跟着出来 */
+body[data-scene=landing] :is(#desk,#hud){animation:arrive 1.6s .5s ease-out backwards}
+@keyframes arrive{from{opacity:0}}
+
 /* 按钮：只有字和一根细线 */
 body:not([data-scene=board]) button{min-height:42px;padding:0 22px;border:1px solid var(--line);background:none;color:var(--ivory);
   font-size:14px;font-weight:400;letter-spacing:.08em;transition:border-color .3s,color .3s,background .3s}
@@ -112,4 +120,4 @@ body:has(#ask>*) #sign{opacity:0}
 @media(max-height:620px){
   #sign h3{font-size:28px;margin:8px 0}
 }
-@media(prefers-reduced-motion:reduce){#sign h3{animation:none}}
+@media(prefers-reduced-motion:reduce){#sign h3,body[data-scene=landing] :is(#desk,#hud){animation:none}}
