@@ -32,7 +32,8 @@ class StopReport(BaseModel):
     name: str  # 行程里的原话
     arrive: str | None
     leave: str | None
-    state: State = "OK"
+    state: State = "OK"  # 给人看的轻重
+    status: Literal["OPEN", "CLOSED", "UNKNOWN"] | None = None  # 工具的原始结论；没查过就是 None
     notes: list[str] = []
     place: str | None = None  # 认出来的景点
     poi_id: str | None = None
@@ -110,7 +111,7 @@ async def check_times(tools: Tools, days: list[DayReport], skipped: list[str]) -
     for day in days:
         for stop in day.stops:
             if stop.poi_id is not None:
-                stop.state, stop.notes = "OK", []  # 清掉上一次的结论
+                stop.state, stop.status, stop.notes = "OK", None, []  # 清掉上一次的结论
         await _check_day(tools, day.stops, day.date, day.note, warnings)
     found = Counter(stop.state for day in days for stop in day.stops)
     return Report(
@@ -228,6 +229,7 @@ def _with_next_date(verdict: dict) -> str:
 
 
 def _add_evidence(stop: StopReport, verdict: dict) -> None:
+    stop.status = verdict["status"]
     stop.rule_ids = verdict["rule_ids"]
     stop.source_url = verdict["source_url"]
     if verdict["verified_at"]:

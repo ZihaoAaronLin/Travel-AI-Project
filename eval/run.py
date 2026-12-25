@@ -27,7 +27,7 @@ from pathlib import Path
 
 from travelkb.evalkit.groups import GROUPS, GroupConfig, build_command
 from travelkb.evalkit.questions import Question, load_questions
-from travelkb.evalkit.runner import Invocation, invoke_claude, run_group
+from travelkb.evalkit.runner import CASE_TIMEOUT_S, Invocation, invoke_claude, run_group
 
 EVAL_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = EVAL_DIR.parent
@@ -39,7 +39,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     questions = _select(load_questions(EVAL_DIR / "questions.yaml"), args.only, args.limit)
     groups = [GROUPS[name] for name in args.groups]
 
-    problems = _preflight(groups, questions)
+    problems = preflight(groups, questions)
     if problems:
         for problem in problems:
             print(f"跑不了：{problem}", file=sys.stderr)
@@ -47,15 +47,23 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     run_dir = EVAL_DIR / "runs" / args.run_id
     run_dir.mkdir(parents=True, exist_ok=True)
-    _append_meta(run_dir, args, groups, questions)
+    sample = build_command(groups[0], questions[0], args.model, EVAL_DIR)
+    append_meta(
+        run_dir,
+        args.model,
+        args.groups,
+        args.reps,
+        [q.id for q in questions],
+        sample_command=sample,
+    )
 
     for group in groups:
-        invoke = _with_progress(group.name)
+        invoke = with_progress(group.name)
         # 同一组里按 today 分批：有工具的组每个 today 要一份自己的 mcp.json（钉住 server 的今天）
         for today in sorted({q.today for q in questions}):
             batch = [q for q in questions if q.today == today]
             run_group(
-                _for_today(group, today),
+                for_today(group, today),
                 batch,
                 args.model,
                 args.reps,
@@ -63,7 +71,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 EVAL_DIR,
                 invoke=invoke,
             )
-        _report(run_dir / group.name, group.name)
+        report(run_dir / group.name, group.name)
     return 0
 
 
@@ -101,7 +109,7 @@ def _select(questions: list[Question], only: list[str] | None, limit: int | None
     return questions[:limit] if limit else questions
 
 
-def _preflight(groups: list[GroupConfig], questions: list[Question]) -> list[str]:
+def preflight(groups: list[GroupConfig], questions: list[Question]) -> list[str]:
     """开跑之前把能查的都查一遍：别跑到第三组才发现缺文件，钱已经花了一半。"""
     problems = []
     if not questions:
@@ -121,7 +129,7 @@ def _preflight(groups: list[GroupConfig], questions: list[Question]) -> list[str
     return problems
 
 
-def _for_today(group: GroupConfig, today: dt.date) -> GroupConfig:
+def for_today(group: GroupConfig, today: dt.date) -> GroupConfig:
     """有工具的组：换成这一天专用的 mcp.json。文件名带日期，两个 run.py 同时跑也不会互相覆盖。"""
     if not group.mcp_config:
         return group
@@ -148,21 +156,21 @@ def _write_mcp_config(path: Path, today: dt.date) -> None:
     path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def _append_meta(run_dir: Path, args, groups: list[GroupConfig], questions: list[Question]):
+def append_meta(run_dir: Path, model: str, groups, reps: int, questions, **extra) -> None:
     """每次启动记一行：哪个 commit、哪个 claude 版本、跑了什么。PREREG 和结果对得上的证据。"""
     meta = {
         "started_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "model": args.model,
-        "groups": [g.name for g in groups],
-        "reps": args.reps,
-        "questions": [q.id for q in questions],
+        "model": model,
+        "groups": list(groups),
+        "reps": reps,
+        "questions": list(questions),
         "git_commit": _run(["git", "-C", str(PROJECT_DIR), "rev-parse", "HEAD"]),
         # 不算 eval/runs/：上一次运行留下的结果本来就没提交，算进去会永远是 dirty
         "git_dirty": bool(
             _run(["git", "-C", str(PROJECT_DIR), "status", "--porcelain", "--", ".", ":!eval/runs"])
         ),
         "claude_version": _run(["claude", "--version"]),
-        "sample_command": build_command(groups[0], questions[0], args.model, EVAL_DIR),
+        **extra,
     }
     with (run_dir / "meta.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(meta, ensure_ascii=False) + "\n")
@@ -175,7 +183,7 @@ def _run(cmd: list[str]) -> str:
         return ""
 
 
-def _with_progress(label: str):
+def with_progress(label: str, timeout_s: float = CASE_TIMEOUT_S):
     """包一层 invoke_claude：每跑完一次往 stderr 打一行，长跑时知道它还活着。"""
     count = 0
 
@@ -184,7 +192,7 @@ def _with_progress(label: str):
         count += 1
         question = cmd[cmd.index("-p") + 1]
         started = time.monotonic()
-        result = invoke_claude(cmd, cwd)
+        result = invoke_claude(cmd, cwd, timeout_s)
         elapsed = time.monotonic() - started
         print(
             f"[{label}] #{count} exit={result.returncode} {elapsed:.0f}s  {question[:30]}",
@@ -195,7 +203,7 @@ def _with_progress(label: str):
     return invoke
 
 
-def _report(group_dir: Path, name: str) -> None:
+def report(group_dir: Path, name: str) -> None:
     results = _count_lines(group_dir / "results.jsonl")
     errors = _count_lines(group_dir / "errors.jsonl")
     print(f"[{name}] 结果 {results} 行，harness 错误 {errors} 次 → {group_dir}", file=sys.stderr)

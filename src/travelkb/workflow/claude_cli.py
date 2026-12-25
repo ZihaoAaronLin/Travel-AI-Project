@@ -14,6 +14,10 @@ class LlmError(Exception):
     """没拿到能用的结果。说明里写清楚原因。"""
 
 
+class NoAnswer(LlmError):
+    """claude 跑通了，是模型自己没答成：拒答，或者格式怎么都不对。评测里这算它没给结论。"""
+
+
 def ask_claude(
     instructions: str, text: str, schema: dict, model: str | None = None, run=subprocess.run
 ) -> dict:
@@ -57,10 +61,10 @@ def _structured_output(done: subprocess.CompletedProcess) -> dict:
     except ValueError as err:
         raise LlmError(f"claude 的输出不是 JSON：{done.stderr or done.stdout}") from err
     if payload.get("subtype") == "error_max_structured_output_retries":
-        raise LlmError("模型试了几次，格式都不对")
+        raise NoAnswer("模型试了几次，格式都不对")
     # subtype 写着 success 也可能是失败，要看 is_error
     if payload.get("is_error"):
         raise LlmError(f"claude 报错：{payload.get('result') or payload.get('subtype')}")
     if "structured_output" not in payload:
-        raise LlmError(f"模型没有给出结果：{payload.get('result', '')}")
+        raise NoAnswer(f"模型没有给出结果：{payload.get('result', '')}")
     return payload["structured_output"]

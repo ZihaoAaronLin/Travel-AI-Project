@@ -31,6 +31,7 @@ class GroupConfig:
     mcp_servers: tuple[str, ...]  # system/init 里应该出现、且只能出现的 server
     allowed_tools: tuple[str, ...]  # 预先放行，免得无人应答的权限提示把调用拒掉
     forbidden_tools: tuple[str, ...]  # system/init 的 tools 里出现这些前缀 = 隔离失败
+    max_turns: int = MAX_TURNS
 
 
 _NO_TOOLS = ("WebSearch", "WebFetch", "Bash", "mcp__")
@@ -97,7 +98,7 @@ def build_command(group: GroupConfig, question: Question, model: str, eval_dir: 
         "--disable-slash-commands",
         "--no-session-persistence",
         "--max-turns",
-        str(MAX_TURNS),
+        str(group.max_turns),
         "--permission-prompts",
         "none",
         "--output-format",

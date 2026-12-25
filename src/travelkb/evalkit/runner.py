@@ -36,16 +36,42 @@ class Invocation:
 Invoke = Callable[[list[str], Path], Invocation]
 
 
-def invoke_claude(cmd: list[str], cwd: Path) -> Invocation:
+def invoke_claude(cmd: list[str], cwd: Path, timeout_s: float = CASE_TIMEOUT_S) -> Invocation:
     """正式的调用：子进程跑 claude，超时算一次失败（stderr 标 timeout）。"""
     started = time.monotonic()
     try:
         proc = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, timeout=CASE_TIMEOUT_S, check=False
+            cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout_s, check=False
         )
     except subprocess.TimeoutExpired as err:
-        return Invocation(-1, _text(err.stdout), f"timeout after {CASE_TIMEOUT_S}s", CASE_TIMEOUT_S)
+        return Invocation(-1, _text(err.stdout), f"timeout after {timeout_s}s", timeout_s)
     return Invocation(proc.returncode, proc.stdout, proc.stderr, time.monotonic() - started)
+
+
+def question_row(group, question, rep, t, attempts, trace) -> dict:
+    """单个问题的一行结果。整份行程的写法不一样，见 trips.trip_row。"""
+    # 没有工具的组谈不上合规；有工具的组按题目期望的工具判
+    expected = question.expected_tools if group.mcp_servers else []
+    return {
+        "qid": question.id,
+        "group": group.name,
+        "rep": rep,
+        "type": question.type,
+        "question": question.question,
+        "gold": question.gold_verdict,
+        "verdict": t.verdict,
+        "outcome": classify(question.gold_verdict, t.verdict),
+        "tool_calls": t.tool_calls,
+        "tool_compliant": tool_compliant(t.tool_calls, expected),
+        "model": t.model,
+        "stop_reason": t.stop_reason,
+        "num_turns": t.num_turns,
+        "usage": t.usage,
+        "cost_usd": t.cost_usd,
+        "duration_ms": t.duration_ms,
+        "attempts": attempts,
+        "trace": trace,
+    }
 
 
 def run_group(
@@ -57,19 +83,20 @@ def run_group(
     eval_dir: Path,
     invoke: Invoke = invoke_claude,
     backoff_s: float = DEFAULT_BACKOFF_S,
+    make_row: Callable[..., dict] = question_row,
 ) -> None:
     out_dir = Path(out_dir)
     (out_dir / "traces").mkdir(parents=True, exist_ok=True)
-    done = _finished_keys(out_dir / "results.jsonl")
+    done = finished_keys(out_dir / "results.jsonl")
 
     for question in questions:
         for rep in range(reps):
             if (question.id, rep) in done:
                 continue
-            _run_one(group, question, model, rep, out_dir, eval_dir, invoke, backoff_s)
+            _run_one(group, question, model, rep, out_dir, eval_dir, invoke, backoff_s, make_row)
 
 
-def _run_one(group, question, model, rep, out_dir, eval_dir, invoke, backoff_s) -> None:
+def _run_one(group, question, model, rep, out_dir, eval_dir, invoke, backoff_s, make_row) -> None:
     cmd = build_command(group, question, model, eval_dir)
     for attempt in range(1, MAX_ATTEMPTS + 1):
         result = _invoke_in_fresh_dir(invoke, cmd)
@@ -77,14 +104,13 @@ def _run_one(group, question, model, rep, out_dir, eval_dir, invoke, backoff_s) 
         if error is None:
             trace = f"traces/{question.id}_rep{rep}.jsonl"
             (out_dir / trace).write_text(result.stdout, encoding="utf-8")
-            _append(
-                out_dir / "results.jsonl", _row(group, question, rep, transcript, attempt, trace)
-            )
+            row = make_row(group, question, rep, transcript, attempt, trace)
+            append_row(out_dir / "results.jsonl", row)
             return
 
         trace = f"traces/{question.id}_rep{rep}_attempt{attempt}.err.jsonl"
         (out_dir / trace).write_text(result.stdout, encoding="utf-8")
-        _append(
+        append_row(
             out_dir / "errors.jsonl",
             {
                 "qid": question.id,
@@ -129,32 +155,7 @@ def _diagnose(result: Invocation, group: GroupConfig, model: str):
     return None, "", transcript
 
 
-def _row(group, question, rep, t, attempts, trace) -> dict:
-    # 没有工具的组谈不上合规；有工具的组按题目期望的工具判
-    expected = question.expected_tools if group.mcp_servers else []
-    return {
-        "qid": question.id,
-        "group": group.name,
-        "rep": rep,
-        "type": question.type,
-        "question": question.question,
-        "gold": question.gold_verdict,
-        "verdict": t.verdict,
-        "outcome": classify(question.gold_verdict, t.verdict),
-        "tool_calls": t.tool_calls,
-        "tool_compliant": tool_compliant(t.tool_calls, expected),
-        "model": t.model,
-        "stop_reason": t.stop_reason,
-        "num_turns": t.num_turns,
-        "usage": t.usage,
-        "cost_usd": t.cost_usd,
-        "duration_ms": t.duration_ms,
-        "attempts": attempts,
-        "trace": trace,
-    }
-
-
-def _finished_keys(results: Path) -> set[tuple[str, int]]:
+def finished_keys(results: Path) -> set[tuple[str, int]]:
     if not results.exists():
         return set()
     return {(r["qid"], r["rep"]) for r in _read_jsonl(results)}
@@ -164,7 +165,7 @@ def _read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-def _append(path: Path, row: dict) -> None:
+def append_row(path: Path, row: dict) -> None:
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
