@@ -64,6 +64,7 @@ body[data-scene=landing] #tools{right:auto;left:var(--edge);top:auto;bottom:clam
 #hud :is(#tools,#strip,.later) button:hover:not(:disabled){color:var(--ivory)}
 
 #sign{position:absolute;left:var(--edge);bottom:clamp(76px,12vh,112px);width:min(520px,calc(100vw - 48px));opacity:0;transition:opacity .7s;text-shadow:0 0 14px rgba(2,4,9,.55)}
+body[data-scene=film] #sign{width:min(760px,calc(100vw - 48px))} /* 片子里左边没有东西挡着，一句话尽量不断行 */
 #sign.on{opacity:1}
 #sign:not(.on) *{pointer-events:none}
 #sign .line{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:14px;letter-spacing:.08em;color:var(--dim);font-variant-numeric:tabular-nums}
