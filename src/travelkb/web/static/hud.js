@@ -65,11 +65,15 @@ export function makeHud(acts) {
 
   // ---- 左下角 ----
 
+  // 换字：旧的先淡出去，新的再淡进来，不许硬切
   function sign(...parts) {
     const board = $('sign');
+    board.querySelector('.old')?.remove();
+    const old = el('div', {class: 'old'}, ...(board.className ? board.childNodes : []));
     board.className = 'on';
     delete board.dataset.state;
-    board.replaceChildren(...parts.flat().filter(Boolean));
+    board.replaceChildren(...parts.flat().filter(Boolean), old);
+    setTimeout(() => old.remove(), 260);
   }
   function clearSign() {
     shown = null;

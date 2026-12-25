@@ -79,7 +79,6 @@ export function makeHall(stage) {
     own.uFocus.value = smooth(clamp(near * 1.35)); // 正面的亮，旁边的暗
     own.uBend.value = speed * 0.5; // 转得快，玻璃跟着弯一点
     own.uZoom.value = zoom;
-    own.uRound.value = zoom > 0.97 ? 0 : 1; // 撑满画面时不留圆角
   }
 
   function aim(zoom, t, pointer) {
@@ -161,7 +160,6 @@ function makeCard(shared, picture, plate, frame, wide) {
     uSize: {value: new Vector2(wide, HIGH)},
     uBend: {value: 0},
     uFocus: {value: 0}, // 正面那张是 1
-    uRound: {value: 1},
     uZoom: {value: 0},
   };
   const uniforms = {...shared, ...own};
@@ -198,7 +196,7 @@ function pictureMaterial(uniforms) {
     ${COMMON}
     uniform sampler2D uMap;
     uniform vec2 uSize;
-    uniform float uFocus, uRound, uZoom;
+    uniform float uFocus, uZoom;
     varying vec2 vUv;
     varying vec3 vWorld, vN;
     vec3 unfilm(vec3 y) {
@@ -207,8 +205,9 @@ function pictureMaterial(uniforms) {
       return (-b + sqrt(b * b + .56 * a * y)) / (2. * a);
     } // 定格画面已经调过色，先还原，免得再压一遍
     void main() {
-      vec2 q = abs((vUv - .5) * uSize) - (uSize * .5 - .28);
-      if (length(max(q, 0.)) > .28 && uRound > .5) discard;
+      float corner = .28 * (1. - smoothstep(.8, 1., uZoom)); // 圆角。越放大越小，撑满画面时正好没有
+      vec2 q = abs((vUv - .5) * uSize) - (uSize * .5 - corner);
+      if (length(max(q, 0.)) > corner) discard;
       vec3 V = normalize(cameraPosition - vWorld), N = normalize(vN);
       if (!gl_FrontFacing) {
         gl_FragColor = vec4(vec3(.004, .007, .014) + skyColor(reflect(-V, -N)) * .25, 1.);
@@ -227,6 +226,7 @@ function pictureMaterial(uniforms) {
 function glassMaterial(uniforms) {
   return new ShaderMaterial({
     uniforms,
+    transparent: true,
     side: DoubleSide,
     vertexShader: `
     ${BEND}
@@ -245,7 +245,7 @@ function glassMaterial(uniforms) {
     ${STUDIO}
     uniform sampler2D uMap;
     uniform vec2 uSize;
-    uniform float uFocus;
+    uniform float uFocus, uZoom;
     varying vec3 vWorld, vN;
     varying vec2 vPlace;
     void main() {
@@ -257,7 +257,7 @@ function glassMaterial(uniforms) {
       vec3 leak = pow(textureLod(uMap, clamp(vPlace / uSize + .5, .02, .98), 5.).rgb, vec3(2.2));
       vec3 c = vec3(.012, .015, .022) + studio(R, .10) * fres * .45 + leak * mix(.05, .25, uFocus);
       c += vec3(.86, .88, .92) * mix(.02, .10, uFocus) * pow(1. - abs(dot(N, V)), 1.2);
-      gl_FragColor = vec4(c, 1.);
+      gl_FragColor = vec4(c, 1. - smoothstep(.7, .99, uZoom)); // 快撑满画面时玻璃边隐去，切到片子才看不出接缝
     }
   `,
   });

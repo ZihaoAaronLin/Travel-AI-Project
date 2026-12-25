@@ -5,7 +5,7 @@ import {Track, clamp, mix} from './track.js';
 
 const SPACING = 170; // 同一天的两站隔多远（米）
 const NIGHT = 460; // 隔一夜的两站隔多远
-const TRAVEL = {day: 1.7, night: 4.8}; // 两站之间，路上几秒
+const TRAVEL = {day: 1.7, night: 5.8}; // 两站之间，路上几秒。过夜要从铁链桥底下穿过去，留够看月亮的时间
 const APPROACH = 2.2; // 飞近一座钟要几秒
 const JUDGE = 1.7; // 到了以后，判定要几秒
 
@@ -138,10 +138,19 @@ function hands({beats, end, solved, duration}) {
   const evening = Math.floor(clock.at(-1) / 24) * 24 + 19.5; // 放烟花得等天黑
   return [
     [0, clock[0] - 2.4],
-    ...beats.flatMap((beat, i) => [[beat.from + 0.35, clock[i]], [beat.to - 0.1, clock[i] + 0.02]]), // prettier-ignore
+    ...beats.flatMap((beat, i) => [[beat.from + 0.35, clock[i]], [beat.to - 0.1, clock[i] + 0.02], ...overnight(beat, beats[i + 1], clock[i], clock[i + 1])]), // prettier-ignore
     [end + (solved ? 2.6 : 4.2), solved ? Math.max(late, evening) : late],
     [duration + 1, solved ? Math.max(late, evening) : late],
   ];
+}
+
+// 过夜：黄昏和清晨走得快，中间那段深夜走得慢，桥和月亮都在深夜里
+function overnight(beat, next, hour, later) {
+  if (!next || next.stop.dayIndex === beat.stop.dayIndex) return [];
+  const dusk = Math.max(hour + 0.5, beat.stop.dayIndex * 24 + 19);
+  const dawn = Math.min(later - 0.5, next.stop.dayIndex * 24 + 5);
+  const at = part => mix(beat.to - 0.1, next.from + 0.35, part);
+  return dusk < dawn ? [[at(0.25), dusk], [at(0.75), dawn]] : []; // prettier-ignore
 }
 
 // 行程没写几点的站，天色取前后两站中间。只影响天色：站牌上照样写「行程没写几点」

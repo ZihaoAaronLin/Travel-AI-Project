@@ -134,7 +134,7 @@ export function makePlayer(canvas, curtain, on) {
   function home() {
     cut(() => {
       S.busy = S.done = S.next = null;
-      S.since = S.clock - 6.6; // 已经看过一遍，不用再等碎银聚成钟
+      S.since = S.clock - 8.6; // 已经看过一遍，不用再等碎银聚成钟
       enter('landing');
     });
   }
@@ -253,13 +253,15 @@ export function makePlayer(canvas, curtain, on) {
     }, 0.25);
   }
 
-  // 钻进这张卡片，回到片子里的那一刻接着放
+  // 钻进这张卡片，回到片子里的那一刻接着放。最后一张是总结，没有那一刻可回：落黑幕，从头放
   function dive(index) {
     if (S.diving !== null) return;
-    S.target = index;
-    S.zoomTo = 1;
     S.diving = index;
     play('leap');
+    on.dive?.();
+    if (!film.script.beats[index]) return cut(surface);
+    S.target = index;
+    S.zoomTo = 1;
   }
   function surface() {
     const beat = film.script.beats[S.diving];
@@ -361,15 +363,18 @@ export function makePlayer(canvas, curtain, on) {
     const was = S.scroll;
     S.scroll += (S.target - S.scroll) * (1 - Math.exp(-dt * 6.5));
     if (Math.abs(S.target - S.scroll) < 0.0005) S.scroll = S.target;
-    S.zoom += (S.zoomTo - S.zoom) * (1 - Math.exp(-dt * (S.zoomTo ? 5.5 : 1.9)));
+    // 每一帧走掉剩下路程的几成，永远差一点点到不了头；所以另外补一小步，让卡片正好撑满画面再切
+    const gap = S.zoomTo - S.zoom;
+    const stride = Math.abs(gap) * (1 - Math.exp(-dt * (S.zoomTo ? 5.5 : 1.9))) + dt * 0.12;
+    S.zoom += Math.sign(gap) * Math.min(Math.abs(gap), stride);
     if (Math.round(was) !== Math.round(S.scroll)) {
       play('turn');
-      on.card?.(clamp(Math.round(S.scroll), 0, last()));
+      if (S.diving === null) on.card?.(clamp(Math.round(S.scroll), 0, last()));
     }
     const speed = clamp(((S.scroll - was) / Math.max(dt, 0.001)) * 0.16, -1, 1);
     hall.show(S.scroll, speed, smooth(clamp(S.zoom)), S.clock, S.look);
     stage.render(S.clock, stage.places.hall);
-    if (S.diving !== null && S.zoom > 0.985) surface();
+    if (S.diving !== null && S.zoom === 1) surface();
   }
 
   function drawWorks(dt) {

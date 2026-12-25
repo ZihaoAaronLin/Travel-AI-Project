@@ -234,6 +234,7 @@ function makeShow() {
     ask: beat => hud.ask(beat, beat ? player.film.places(beat.stop.key) : []),
     hall: stops => (card = hud.hall(stops, audit, view, trouble)),
     card: i => card(i),
+    dive: () => hud.clearSign(), // 钻进卡片时字先退下去，进了片子再写新的
     watch: event => step(event),
     tooSlow: () => fallBack('这台电脑放画面太吃力，先用时刻表。想看还可以点「回到画面」'),
     lost: () => fallBack('显卡停了一下，先用时刻表。刷新页面可以回到画面'),

@@ -113,7 +113,10 @@ const HEAD = `
     void underwater() {
       if (uMirror > .5 && vWorld.y < 0.) discard;
     }
+    // uPresence 从 0 到 1，钟慢慢凝出来：受光的边和数字先看得见，暗的地方后看得见
     vec4 finish(vec3 c, float a) {
+      float light = smoothstep(.015, .30, dot(c, vec3(.3, .6, .1)));
+      a *= smoothstep(0., 1., uPresence * 1.9 - (1. - light) * .9);
       vec3 d = vWorld - cameraPosition;
       float l = length(d);
       return vec4(withFog(c, l, d / l), a);
@@ -121,7 +124,8 @@ const HEAD = `
   `;
 
 let shapes; // 所有的钟共用同一套模型
-export function makeGate(shared, dial) {
+// fades：这座钟要不要能慢慢显出来（uPresence）。只有开场那座要，片子里的钟是从水里升起来的
+export function makeGate(shared, dial, {fades = false} = {}) {
   shapes ??= {
     body: bodyGeometry(),
     teeth: wheelGeometry({r: 16.35, teeth: 156, spokes: 0, thick: 0.7, bore: 15.3, tooth: 0.34}),
@@ -131,7 +135,7 @@ export function makeGate(shared, dial) {
   for (const shape of Object.values(shapes)) shape.userData.shared = true;
 
   const own = {
-    uPresence: {value: 1},
+    uPresence: {value: 1}, // 显出来多少
     uOpenAt: {value: -1}, // 几点开、几点关、最后入场、几点到
     uCloseAt: {value: -1},
     uLastEntry: {value: 99},
@@ -159,7 +163,21 @@ export function makeGate(shared, dial) {
   back.rotation.y = Math.PI;
   const group = new Group();
   group.add(body, gear, front, back, iris);
+  if (fades) group.children.forEach(seeThrough);
   return {group, uniforms: own, gear};
+}
+
+// 半透明的东西，前后几层会互相透出来，看着像玻璃模型。
+// 所以每个零件先画一遍「只占位、不上色」的，再正式上色：这样只有最前面那一层看得见
+function seeThrough(part) {
+  part.material.transparent = true;
+  const holder = part.material.clone();
+  holder.uniforms = part.material.uniforms;
+  holder.colorWrite = false;
+  const shadow = new Mesh(part.geometry, holder);
+  shadow.renderOrder = 2; // 碎银是 0，先画，钟凝出来以后就把它们盖住
+  part.renderOrder = 3;
+  part.add(shadow);
 }
 
 function metalMaterial(uniforms) {
@@ -246,22 +264,16 @@ function irisMaterial(uniforms) {
       float c = cos(a), s = sin(a);
       return mat2(c, s, -s, c);
     }
-    void main() {
-      underwater();
-      vec2 p = vP / ${RADIUS.toFixed(1)};
-      float r = length(p);
-      vec3 toEye = cameraPosition - vWorld;
-      vec3 V = normalize(toEye);
-      if (uVeil > .001) {
-        // 没有依据：不是关着，是看不清
-        float a = atan(p.y, p.x), swirl = fbm(vec2(a * 1.3 + r * 2.4 - uTime * .16, r * 3.2 - uTime * .22))
-          * .6 + fbm(p * 3.4 + uTime * .12) * .55;
-        float veil = smoothstep(.34, .95, swirl) * smoothstep(1., .72, r) * uVeil;
-        vec3 mist = mix(uAmbient * 1.8 + .05, uHorizon * .55 + vec3(.32, .36, .42), swirl) * (.8 + uFlash);
-        gl_FragColor = finish(mist, clamp(veil * 1.15 + .16 * uVeil, 0., .96));
-        return;
-      }
-      // 光圈叶片：每片的内缘是一条弯线，挨着压住下一片
+    // 没有依据：不是关着，是看不清。雾慢慢打着旋；镜头越近它越淡，穿过去的时候才不会「噗」一下全没
+    vec4 mist(vec2 p, float r) {
+      vec2 q = turn(r * 1.7 - uTime * .10) * p;
+      float swirl = fbm(q * 2.1 + vec2(uTime * .06, 0.)) * .72 + fbm(q * 5.3 - uTime * .09) * .42;
+      float thick = smoothstep(.30, .88, swirl) * smoothstep(1., .72, r) * 1.1 + .16;
+      vec3 c = mix(uAmbient * 1.8 + .05, uHorizon * .55 + vec3(.32, .36, .42), swirl) * (.8 + uFlash);
+      return vec4(c, clamp(thick, 0., .96) * uVeil * smoothstep(1.5, 26., length(cameraPosition - vWorld)));
+    }
+    // 光圈叶片：每片的内缘是一条弯线，挨着压住下一片。洞里什么都没有
+    vec4 blades(vec2 p, float r) {
       float hole = uAperture * .965, spin = uTwist + uAperture * 1.25 + (r - hole) * .62;
       vec2 q = turn(-spin) * p;
       float last = dot(q, vec2(cos(6.2831853 * float(BLADES - 1) / float(BLADES)),
@@ -277,23 +289,32 @@ function irisMaterial(uniforms) {
         }
         last = d;
       }
-      if (which < 0.) discard;
+      float fine = max(fwidth(edge), .0016); // 缝再细也至少一个像素宽，不然会断断续续
+      if (which < 0.) return vec4(0.);
       float a = 6.2831853 * which / float(BLADES) + spin;
       vec2 n = vec2(cos(a), sin(a));
-      vec3 side = normalize(vN);
+      vec3 V = normalize(cameraPosition - vWorld), side = normalize(vN);
       if (dot(side, V) < 0.) side = -side;
       vec3 N = normalize(side + vec3(n, 0.) * (.30 - edge * .22));
       float grain = noise(vec2(dot(q, vec2(-n.y, n.x)) * 5. + which * 7., edge * 160.)) * .5 + .5;
       vec3 c = metal(vec3(.24, .25, .28) * (.72 + .36 * grain), N, V, vWorld, .34);
       c *= .42 + .58 * smoothstep(0., .17, -under); // 上一片投下的影子
-      // 内缘的倒角
-      // 报警时倒角不反白光，红才是正的红
+      // 内缘的倒角。报警时倒角不反白光，红才是正的红
       c += metal(vec3(.9), normalize(side + vec3(n, 0.) * .9), V, vWorld, .2)
         * smoothstep(.013, .004, edge) * .8 * (1. - uAlarm * .85);
-      float fine = max(fwidth(edge), .0016); // 缝再细也至少一个像素宽，不然会断断续续
       float seam = smoothstep(.005 + fine, .0, -under) + .6 * smoothstep(.002 + fine, .0, edge);
       c += uTone * seam * (uAlarm * .85 + uFlash * .5) + uTone * uAlarm * exp(-r * r * 14.) * .16;
-      gl_FragColor = finish(c, 1.);
+      return vec4(c, 1.);
+    }
+    void main() {
+      underwater();
+      vec2 p = vP / ${RADIUS.toFixed(1)};
+      float r = length(p);
+      vec4 back = uVeil < .85 ? blades(p, r) : vec4(0.), front = uVeil > .001 ? mist(p, r) : vec4(0.);
+      back.a *= 1. - smoothstep(.05, .85, uVeil); // 雾起来，叶片就在雾里化开
+      float rest = back.a * (1. - front.a), a = front.a + rest;
+      if (a < .002) discard;
+      gl_FragColor = finish((front.rgb * front.a + back.rgb * rest) / a, a);
     }
   `,
   });

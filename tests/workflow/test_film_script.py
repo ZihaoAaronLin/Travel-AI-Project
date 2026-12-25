@@ -5,6 +5,7 @@
 """
 
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -21,13 +22,13 @@ ASK = """
 import {makeScript} from './script.js';
 let text = '';
 for await (const part of process.stdin) text += part;
-const {report, before} = JSON.parse(text);
-const skies = report.days.map(() => ({altitude: Array(49).fill(10)}));
+const {report, before, sun} = JSON.parse(text);
+const skies = report.days.map(() => ({altitude: sun ?? Array(49).fill(10)}));
 const film = makeScript(report, skies, before);
 const frames = [];
 for (let t = 0; t <= film.duration; t += 0.1) {
-  const {hour, feast, gates, lantern} = film.at(t);
-  frames.push({t, hour, feast, lantern, gates: Object.fromEntries(gates)});
+  const {hour, feast, gates, lantern, altitude, eye} = film.at(t);
+  frames.push({t, hour, feast, lantern, altitude, eye, gates: Object.fromEntries(gates)});
 }
 const beats = film.beats.map(({stop, from, verdict, to}) => {
   return {key: stop.key, from, verdict, to, z: film.z[stop.key]}; // z：钟在河上哪儿，越往前走越小
@@ -62,8 +63,8 @@ def film(tmp_path):
     (tmp_path / "package.json").write_text('{"type": "module"}')
     (tmp_path / "ask.js").write_text(ASK)
 
-    def run(report: dict, before: dict | None = None) -> dict:
-        given = json.dumps({"report": report, "before": before})
+    def run(report: dict, before: dict | None = None, sun: list[float] | None = None) -> dict:
+        given = json.dumps({"report": report, "before": before, "sun": sun})
         done = subprocess.run(
             [NODE, "ask.js"], cwd=tmp_path, input=given, capture_output=True, text=True, timeout=30
         )
@@ -162,3 +163,26 @@ def test_the_lantern_never_jumps_while_it_is_lit(film):
         one, two = a["lantern"], b["lantern"]
         if min(one["power"], two["power"]) > 0.1:
             assert abs(two["z"] - one["z"]) < 15, f"第 {b['t']:.1f} 秒"  # 每 0.1 秒最多漂这么远
+
+
+def biggest_step(values: list[float]) -> float:
+    """相邻两帧（隔 0.1 秒）最多差多少。"""
+    return max(abs(b - a) for a, b in zip(values, values[1:], strict=False))
+
+
+def test_night_falls_and_breaks_gradually(film):
+    # 过夜时钟点飞快。天色照着钟点直接走的话，天会「啪」一下亮；停在一站时，天色还得是那一刻的
+    sun = [-15 + 35 * math.cos((half / 2 - 12) / 12 * math.pi) for half in range(49)]
+    made = film(a_report([one_stop("1-1", "OK", "14:00")], [one_stop("2-1", "OK")]), sun=sun)
+    seen = [max(frame["altitude"], -18) for frame in made["frames"]]  # 比 -18 度更低也是一样黑
+
+    assert min(seen) == -18  # 真的经过了深夜
+    assert biggest_step(seen) < 4
+    for beat, half in zip(made["beats"], (28, 22), strict=True):
+        frame = min(made["frames"], key=lambda one: abs(one["t"] - beat["verdict"]))
+        assert frame["altitude"] == pytest.approx(sun[half], abs=0.5)
+
+
+def test_the_camera_never_lurches_sideways(film):
+    made = film(a_report([one_stop(str(n), state) for n, state in enumerate(sorted(STATES))]))
+    assert biggest_step([frame["eye"]["x"] for frame in made["frames"]]) < 3  # 每 0.1 秒几米

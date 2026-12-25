@@ -55,8 +55,8 @@ body[data-scene=landing] #desk #status.bad{color:var(--alarm);font-weight:400}
 body:not([data-scene=board]) #hud::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(2,4,9,.46),transparent 24%),linear-gradient(transparent 46%,rgba(2,4,9,.72))}
 
 #corner{position:absolute;left:var(--edge);top:clamp(22px,4.4vh,48px)}
-#clock{font:200 50px/1.1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.03em;font-variant-numeric:tabular-nums}
-#clock:empty{display:none}
+#clock{font:200 50px/1.1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.03em;font-variant-numeric:tabular-nums;animation:arrive .8s ease-out backwards}
+#clock:empty{display:none} /* 从没有到有，会重新淡进来一次 */
 #when{margin-top:8px;font-size:14px;letter-spacing:.08em;color:var(--dim)}
 #tools{position:absolute;right:var(--edge);top:clamp(14px,3.6vh,40px);display:flex;gap:30px}
 body[data-scene=landing] #tools{right:auto;left:var(--edge);top:auto;bottom:clamp(18px,3.6vh,36px)}
@@ -72,7 +72,12 @@ body[data-scene=film] #sign{width:min(760px,calc(100vw - 48px))} /* 片子里左
 #sign .line b::before{content:"";display:inline-block;width:6px;height:6px;margin-right:10px;border-radius:50%;background:currentColor;vertical-align:.16em}
 #sign[data-state=BLOCKER] .line b{color:var(--alarm)}
 #sign:is([data-state=OK],[data-state=WARNING]) .line b{color:var(--gold)}
-#sign h3{margin:14px 0 12px;font:400 40px/1.35 var(--serif);letter-spacing:.04em;text-wrap:balance;animation:appear 1.2s ease-out backwards}
+#sign h3{margin:14px 0 12px;font:400 40px/1.35 var(--serif);letter-spacing:.04em;text-wrap:balance}
+#sign>*{animation:appear .9s .15s ease-out backwards}
+#sign>h3{animation-duration:1.2s}
+#sign>.after{animation-delay:.3s}
+#sign>.old{position:absolute;left:0;bottom:0;width:100%;pointer-events:none;animation:leave .24s ease-in forwards}
+@keyframes leave{to{opacity:0}}
 @keyframes appear{from{opacity:0;transform:translateY(6px)}}
 #sign .after{opacity:0;transition:opacity .9s .15s}
 #sign.judged .after,#sign .after.now{opacity:1}
@@ -87,6 +92,7 @@ body[data-scene=film] #sign{width:min(760px,calc(100vw - 48px))} /* 片子里左
 
 #strip{position:absolute;left:var(--edge);right:var(--edge);bottom:clamp(14px,3vh,32px);display:flex;gap:28px;align-items:center}
 #strip:empty{display:none}
+#strip>*,#ask>*{animation:arrive .8s ease-out backwards}
 #strip>button{flex:none}
 .track{position:relative;flex:1;height:40px;cursor:pointer;touch-action:none}
 .track::before,.done{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
@@ -121,4 +127,4 @@ body:has(#ask>*) #sign{opacity:0}
 @media(max-height:620px){
   #sign h3{font-size:28px;margin:8px 0}
 }
-@media(prefers-reduced-motion:reduce){#sign h3,body[data-scene=landing] :is(#desk,#hud){animation:none}}
+@media(prefers-reduced-motion:reduce){#sign>.old{display:none}#clock,#sign>*,#strip>*,#ask>*,body[data-scene=landing] :is(#desk,#hud){animation:none}}

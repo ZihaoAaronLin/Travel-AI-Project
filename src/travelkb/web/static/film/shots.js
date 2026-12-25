@@ -18,7 +18,7 @@ export function shot(plan, T, idle) {
     ...camera,
     now,
     hour,
-    altitude: plan.altitude(hour),
+    altitude: altitudeAround(plan, T),
     heading: (((hour % 24) - 12) / 8.5) * 0.95 - 0.22, // 太阳从左边走到右边
     lantern: lanternAt(plan, T, idle, active, camera),
     gates: beats.map(beat => [beat.stop.key, gateAt(plan, beat, T)]),
@@ -29,6 +29,15 @@ export function shot(plan, T, idle) {
     feast: solved ? T - end - 1.2 : -1, // 烟花放了几秒
     party: {x: bend(plan.last + 260), z: plan.last + 150},
   };
+}
+
+// 天色跟着太阳高度走。赶夜路时钟点飞快，照着走的话天会「啪」一下亮，所以取前后各半秒的平均：
+// 入夜和天亮都有个过渡；停在一站的时候钟点不动，平均出来还是那一刻的真实高度
+function altitudeAround(plan, T) {
+  const DARK = -18; // 再低也是一样黑，按它算，不然过渡全花在看不出差别的深夜里
+  let sum = 0;
+  for (let i = -6; i <= 6; i++) sum += Math.max(plan.altitude(plan.time.at(T + i * 0.09)), DARK);
+  return sum / 13;
 }
 
 // ---- 镜头 ----
@@ -83,8 +92,8 @@ function sidestep({beats, pace, before}, T, dive, away) {
   let near = 0; // 离正在演的那座钟有多近，0 到 1
   for (const {stop, side, from, near: there, verdict, over, to} of beats) {
     if (over) lift += 25.5 * Math.sin(Math.PI * ramp(T, over - 0.35 * pace, to)) ** 1.1;
-    const leave = over ? verdict + (over - verdict) * 0.8 : verdict;
-    const w = bump(T, from - 0.3, there, leave, over ?? verdict + 0.32 * pace);
+    const leave = over ? mix(verdict, over, 0.45) : verdict;
+    const w = bump(T, from - 0.3, there, leave, over ?? verdict + 1.25 * pace); // 赶在穿过钟心之前，慢慢回到正中
     if (stop.kind !== 'twin') aside += side * 11 * w; // 分成几座的要正对着看
     near = Math.max(near, w);
   }

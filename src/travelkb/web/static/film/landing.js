@@ -20,7 +20,7 @@ const FISH = 6.5; // 水面隔几秒自己荡一圈
 export function makeLanding(stage, dial) {
   const {scene, camera, shared, water} = stage;
   const root = new Group();
-  const hero = makeGate(shared, dial);
+  const hero = makeGate(shared, dial, {fades: true});
   const glyphs = makeGlyphs(shared);
   const lantern = makeLantern(shared);
   hero.group.position.set(HERO.x, HERO.y, HERO.z);
@@ -40,11 +40,12 @@ export function makeLanding(stage, dial) {
       waited,
       wait: busy === null ? 0 : smooth(ramp(waited, 0, 3)), // 等待的样子出来了多少
       out: done === null ? 0 : ramp(done, 0, 2.6), // 收尾走到哪了
-      solid: smooth(ramp(t, 4.2, 6.6)), // 钟从碎银里显出来多少
+      solid: ramp(t, 4, 8), // 钟从碎银里凝出来多少
       side: mix(-14, 11, wide), // 镜头往右站多少：窗口宽，右边留给表单
       moon: Math.min(MOON.at, room - 0.055), // 月亮摆在画面横着的几成处
     };
     now.pull = smooth(ramp(now.out, 0.42, 1)); // 往钟心里吸
+    now.solid = Math.max(now.solid, now.wait); // 一打开就按「核验」的话，钟也得赶紧出来
     root.visible = true;
     stage.setSky(-15.5, -0.4, t * 0.012 + waited * 0.03);
     stage.grade.uFade.value = Math.max(1 - smooth(ramp(t, 0, 2.6)), ramp(now.out, 0.9, 1));
@@ -78,20 +79,20 @@ export function makeLanding(stage, dial) {
 
   function turnClock({t, hour, waited, wait, solid, pull}) {
     const u = hero.uniforms;
-    hero.group.visible = solid > 0.01;
-    hero.group.position.y = HERO.y - 3 * (1 - easeOut(solid));
+    u.uPresence.value = solid;
+    hero.group.visible = solid > 0;
     hero.gear.rotation.z = t * 0.012 + waited * 0.05 + pull * 1.4;
-    u.uHand.value = solid;
+    u.uHand.value = Math.max(smooth(ramp(t, 6.8, 8.4)), wait);
     u.uArrive.value = (hour + wait * waited * 1.6) % 24; // 等的时候，指针慢慢往前走
-    u.uAperture.value = clamp(mix(0.7 * smooth(ramp(t, 6, 10)), 0.78, wait) + pull * 0.3);
+    u.uAperture.value = clamp(mix(0.7 * smooth(ramp(t, 7, 11)), 0.78, wait) + pull * 0.3);
     u.uTwist.value = t * 0.012 + waited * 0.05 + pull * 1.6;
-    u.uFlash.value = 0.4 * bump(t, 4.4, 5.6, 5.8, 8.5) + wait * 0.12 + pull * 1.2;
+    u.uFlash.value = 0.4 * bump(t, 5.4, 6.8, 7.2, 10) + wait * 0.12 + pull * 1.2;
     u.uTone.value.copy(GOLD);
   }
 
   // 一盏河灯，在钟和月光之间慢慢漂。片子里带路的就是它
   function floatLantern({t, pull, side, moon}) {
-    const power = 0.8 * smooth(ramp(t, 5, 8)) * (1 - pull);
+    const power = 0.8 * smooth(ramp(t, 6.4, 9.4)) * (1 - pull);
     const z = 21 + 5 * Math.sin(t * 0.013 + 1);
     const x = side + Math.tan(angleAt(moon - 0.075, side)) * (EYE.z - z) + 1.2 * Math.sin(t * 0.021);
     lantern.mesh.position.set(x, 0.95, z);
@@ -102,10 +103,10 @@ export function makeLanding(stage, dial) {
     uLanternCol.value.setRGB(0.6, 0.4, 0.2).multiplyScalar(pull > 0 ? pull : power);
   }
 
-  // 月光底下那道碎银，贴着水面飘过来，聚成钟；钟一显出来就散了
+  // 月光底下那道碎银，贴着水面飘过来，聚成一圈；钟就在那一圈里凝出来，碎银跟着隐去
   function gatherSilver({t}) {
     const {stars} = stage;
-    const amount = bump(t, 1.4, 3.6, 5.4, 8.4);
+    const amount = bump(t, 1.4, 3.6, 5.6, 8.4);
     stars.show(amount > 0.001);
     stars.river.uCenter.value.copy(hero.group.position).setY(HERO.y);
     stars.river.uTurn.value = HERO.turn;
@@ -123,12 +124,12 @@ export function makeLanding(stage, dial) {
     g.uEnd.value = ramp(out, 0.4, 0.96);
   }
 
-  // 钟显出来的那一刻，水面荡开一大圈；之后隔一阵自己荡一小圈，像有鱼；河灯底下也有一点
+  // 钟凝出来的时候，水面荡开一大圈；之后隔一阵自己荡一小圈，像有鱼；河灯底下也有一点
   let last = 0;
   function ripple(t) {
     const nth = Math.floor(t / FISH);
     const crossed = at => last < at && t >= at && t - last < 0.3;
-    if (crossed(4.6)) water.drop(HERO.x, HERO.z, 3.4, 0.24);
+    if (crossed(5.4)) water.drop(HERO.x, HERO.z, 3.4, 0.14);
     const beat = Math.floor(t / 1.9) * 1.9;
     if (beat > 7 && crossed(beat)) water.drop(lantern.mesh.position.x, lantern.mesh.position.z, 0.7, 0.02);
     if (nth > 1 && crossed(nth * FISH)) {
