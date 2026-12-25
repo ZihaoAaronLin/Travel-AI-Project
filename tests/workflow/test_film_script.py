@@ -1,0 +1,139 @@
+"""片子不许替后台说话。每一站怎么演，只能由报告里的结论决定。
+
+分镜是 JavaScript 写的（static/film/script.js、shots.js），不碰画图，所以能单独拿出来跑：
+把报告交给它，每 0.1 秒问一次「现在每座钟什么样」，再在这里检查。电脑上没装 node 就跳过。
+"""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from travelkb.workflow.verify import STATES, StopReport
+
+FILM = Path(__file__).resolve().parents[2] / "src" / "travelkb" / "web" / "static" / "film"
+NODE = shutil.which("node")
+pytestmark = pytest.mark.skipif(NODE is None, reason="没装 node")
+
+ASK = """
+import {makeScript} from './script.js';
+let text = '';
+for await (const part of process.stdin) text += part;
+const {report, before} = JSON.parse(text);
+const skies = report.days.map(() => ({altitude: Array(49).fill(10)}));
+const film = makeScript(report, skies, before);
+const frames = [];
+for (let t = 0; t <= film.duration; t += 0.1) {
+  const {hour, feast, gates} = film.at(t);
+  frames.push({t, hour, feast, gates: Object.fromEntries(gates)});
+}
+const beats = film.beats.map(({stop, from, verdict, to}) => ({key: stop.key, from, verdict, to}));
+console.log(JSON.stringify({duration: film.duration, beats, frames}));
+"""
+
+HOURS = {"open": "10:00", "close": "18:00", "last_entry": "17:00"}
+
+
+def one_stop(key: str, state: str, arrive: str | None = "11:00", **more) -> dict:
+    status = {"BLOCKER": "CLOSED", "OK": "OPEN", "WARNING": "OPEN"}.get(state)
+    made = StopReport(
+        key=key, name="甲", arrive=arrive, leave=None, state=state, status=status, **more
+    )
+    return made.model_dump(mode="json")
+
+
+def a_report(*days: list[dict]) -> dict:
+    return {
+        "days": [
+            {"day": n, "date": f"2027-01-0{n}", "weekday": None, "note": None, "stops": stops}
+            for n, stops in enumerate(days, start=1)
+        ]
+    }
+
+
+@pytest.fixture
+def film(tmp_path):
+    for name in ("script.js", "shots.js", "track.js"):
+        shutil.copy(FILM / name, tmp_path)
+    (tmp_path / "package.json").write_text('{"type": "module"}')
+    (tmp_path / "ask.js").write_text(ASK)
+
+    def run(report: dict, before: dict | None = None) -> dict:
+        given = json.dumps({"report": report, "before": before})
+        done = subprocess.run(
+            [NODE, "ask.js"], cwd=tmp_path, input=given, capture_output=True, text=True, timeout=30
+        )
+        assert done.returncode == 0, done.stderr
+        return json.loads(done.stdout)
+
+    return run
+
+
+def looks(film: dict, key: str) -> list[dict]:
+    """这一站的钟，从头到尾每一帧的样子。"""
+    return [{"t": frame["t"], **frame["gates"][key]} for frame in film["frames"]]
+
+
+@pytest.mark.parametrize("state", STATES)
+def test_only_places_you_can_enter_open_up(film, state):
+    made = film(a_report([one_stop("1-1", state, **HOURS), one_stop("1-2", "OK")]))
+    verdict = made["beats"][0]["verdict"]
+    opened = [look["t"] for look in looks(made, "1-1") if look["aperture"] > 0]
+
+    if state in ("OK", "WARNING"):
+        assert opened and min(opened) >= verdict  # 开得了，但不能抢在结论前面开
+    else:
+        assert opened == []  # 说不准就是不开，一帧都不许
+
+
+@pytest.mark.parametrize("state", STATES)
+def test_red_means_you_cannot_get_in(film, state):
+    first = a_report([one_stop("1-1", state)], [one_stop("2-1", "OK")])
+    moved = a_report([one_stop("1-1", state, arrive="15:00")], [one_stop("2-1", "OK", "09:00")])
+    for made in (film(first), film(moved, before=first)):
+        red = any(
+            look["tone"] == "red" and look["alarm"] > 0
+            for key in ("1-1", "2-1")
+            for look in looks(made, key)
+        )
+        assert red == (state == "BLOCKER")
+
+
+def test_no_official_hours_no_golden_arc(film):
+    made = film(a_report([one_stop("1-1", "OK", **HOURS), one_stop("1-2", "UNKNOWN")]))
+
+    assert max(look["reveal"] for look in looks(made, "1-1")) == pytest.approx(1)
+    assert all(look["reveal"] == 0 for look in looks(made, "1-2"))
+    assert max(look["mist"] for look in looks(made, "1-2")) == pytest.approx(1)  # 只有雾
+
+
+def test_clock_stands_at_the_arrival_time_when_the_verdict_falls(film):
+    made = film(a_report([one_stop("1-1", "OK", "09:30")], [one_stop("2-1", "BLOCKER", "16:45")]))
+    for beat, hour in zip(made["beats"], (9.5, 24 + 16.75), strict=True):
+        frame = min(made["frames"], key=lambda one: abs(one["t"] - beat["verdict"]))
+        assert frame["hour"] == pytest.approx(hour, abs=0.05)
+
+
+def test_fireworks_only_when_everything_is_fixed(film):
+    bad = a_report([one_stop("1-1", "BLOCKER"), one_stop("1-2", "BLOCKER")])
+    half = a_report([one_stop("1-1", "OK"), one_stop("1-2", "BLOCKER")])
+    good = a_report([one_stop("1-1", "OK"), one_stop("1-2", "UNKNOWN")])
+
+    def fires(made: dict) -> bool:
+        return any(frame["feast"] > 0 for frame in made["frames"])
+
+    assert not fires(film(good))  # 本来就没毛病，不算改好的
+    assert not fires(film(half, before=bad))
+    assert fires(film(good, before=bad))
+
+
+def test_long_trip_plays_every_stop_in_order(film):
+    days = [[one_stop(f"{d}-{n}", "OK") for n in range(1, 6)] for d in range(1, 5)]
+    made = film(a_report(*days))
+    times = [time for beat in made["beats"] for time in (beat["from"], beat["verdict"], beat["to"])]
+
+    assert len(made["beats"]) == 20
+    assert times == sorted(times)
+    assert made["duration"] < 120

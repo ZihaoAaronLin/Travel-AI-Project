@@ -1,0 +1,43 @@
+// 平面倒影。把镜头以地面（y = 0）为界翻到底下，再拍一遍，存成一张小图，河面和地板拿去用。
+import {HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget} from '../vendor/three.js'; // prettier-ignore
+
+// blurry：要不要存一串越来越糊的小图。磨砂的地板要，平滑的水面不要
+export function makeMirror(shared, {blurry = false} = {}) {
+  const target = new WebGLRenderTarget(512, 512, {
+    type: HalfFloatType,
+    generateMipmaps: blurry,
+    minFilter: blurry ? LinearMipmapLinearFilter : LinearFilter,
+  });
+  const flipped = new PerspectiveCamera();
+  const matrix = new Matrix4(); // 世界坐标 → 小图上的位置
+  const eye = new Vector3();
+  const look = new Vector3();
+  const up = new Vector3();
+
+  // hide：拍倒影时要藏起来的东西，至少有镜面自己
+  function reflect(renderer, scene, camera, hide) {
+    camera.getWorldPosition(eye);
+    camera.getWorldDirection(look);
+    up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    flipped.position.set(eye.x, -eye.y, eye.z);
+    flipped.up.set(up.x, -up.y, up.z).negate();
+    flipped.lookAt(eye.x + look.x, -eye.y - look.y, eye.z + look.z);
+    flipped.projectionMatrix.copy(camera.projectionMatrix);
+    flipped.updateMatrixWorld();
+    matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    matrix.multiply(flipped.projectionMatrix).multiply(flipped.matrixWorldInverse);
+
+    const shown = hide.filter(thing => thing.visible);
+    for (const thing of shown) thing.visible = false;
+    shared.uMirror.value = 1; // 告诉着色器：现在拍的是倒影，水面以下的别画
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(scene, flipped);
+    renderer.setRenderTarget(null);
+    shared.uMirror.value = 0;
+    for (const thing of shown) thing.visible = true;
+  }
+
+  const resize = (width, height) => target.setSize(Math.ceil(width * 0.5), Math.ceil(height * 0.5));
+  return {texture: target.texture, matrix, reflect, resize};
+}

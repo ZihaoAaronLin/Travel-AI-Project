@@ -18,8 +18,10 @@ from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
-from starlette.routing import Route
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
 
+from travelkb.web.sky import day_curve
 from travelkb.web.steps import explain
 from travelkb.workflow.claude_cli import LlmError
 from travelkb.workflow.extract import ExtractError, Llm
@@ -31,10 +33,11 @@ from travelkb.workflow.verify import Report, verify
 
 HOST = "127.0.0.1"  # 只有这台电脑能打开
 PAGE = Path(__file__).with_name("index.html")
+STATIC = Path(__file__).with_name("static")
 # 页面不许从外面加载任何东西，也不许往外发：行程只留在本机
 CSP = (
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
 
@@ -90,6 +93,7 @@ def create_app(
     return Starlette(
         routes=[
             Route("/", page),
+            Mount("/static", StaticFiles(directory=STATIC)),
             Route("/api/sample", get_sample),
             Route("/api/audits", desk.open, methods=["POST"]),
             Route("/api/audits/{id}/choices", desk.choose, methods=["POST"]),
@@ -150,6 +154,14 @@ class Desk:
         audit.improved = await improve(audit.report, self._llm, self.client, audit.log.append)
         return self._answer(key)
 
+    def _skies(self, report: Report) -> list[dict]:
+        """每天的天色，给画面用。不知道是哪天的，按今天画。"""
+        skies = []
+        for day in report.days:
+            city = next((stop.city for stop in day.stops if stop.city), None)
+            skies.append({"altitude": day_curve(city, day.date or self._today())})
+        return skies
+
     def _find(self, request: Request) -> tuple[str, Audit]:
         key = request.path_params["id"]
         if key not in self._audits:
@@ -168,6 +180,7 @@ class Desk:
                 "markdown": to_markdown(audit.report),
                 "improved": improved,
                 "steps": explain(audit.log),
+                "skies": self._skies(audit.report),
             }
         )
 

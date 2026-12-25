@@ -1,0 +1,261 @@
+// 总调度：和后台说话，决定现在是哪一幕。画面交给 film/player.js，字交给 hud.js，时刻表交给 board.js。
+// 所有结论都来自后台；这个文件里没有任何一处判断景点开不开。
+import {drawBoard, markText} from './board.js';
+import {setUpControls} from './controls.js';
+import {ask, editing, say, setUpDesk, textArea} from './desk.js';
+import {$} from './dom.js';
+import {makePlayer} from './film/player.js';
+import {makeHud} from './hud.js';
+
+let audit = null; // 后台给的这一份核验
+let view = 'before'; // before：原来的；after：改过的
+let busy = false; // 正在等后台
+let player = null; // 没有就是这台机器画不了三维，只用时刻表
+let hud = null;
+let playing = null; // 放映机里装的是哪一份报告
+let trouble = null; // 上一次改行程出了什么错，写在作品集的总结里
+let loud = false;
+
+const intro = [...$('board').childNodes]; // 还没核验时，右边那段说明
+const scene = () => document.body.dataset.scene;
+const report = () => (view === 'after' ? audit.improved.report : audit.report);
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+async function call(path, body, doing) {
+  setBusy(true);
+  try {
+    return await ask(path, body, doing, ms => {
+      if (scene() === 'reading' || scene() === 'works') hud.waited(ms);
+    });
+  } finally {
+    setBusy(false);
+  }
+}
+
+function setBusy(on) {
+  busy = on;
+  for (const button of document.querySelectorAll('main button, #sign button, #ask button'))
+    button.disabled = on;
+  hud?.tools(scene(), loud, busy);
+}
+
+// ---- 三个动作 ----
+
+async function start() {
+  if (busy) return;
+  const text = $('text').value;
+  const filming = scene() === 'landing' && text.trim() !== '';
+  if (filming) {
+    player.read(text, textArea());
+    go('reading');
+    hud.waiting('模型正在抄行程', [
+      '它手里没有工具，只能照抄。抄错的地名会被代码拦下来。',
+      '抄完以后，代码逐个认地名、算日期、核开放时间。',
+      '每个结论都带官网链接，查不到就说查不到。',
+    ]);
+  }
+  const body = {text, start_date: $('start').value || null};
+  const answer = await call('/api/audits', body, '模型正在把行程抄成表格');
+  if (answer) {
+    audit = answer;
+    view = 'before';
+    trouble = null;
+  }
+  if (!filming) return answer && showBoard();
+  if (answer && audit.report.days.some(day => day.stops.length)) {
+    hud.clearSign();
+    return roll(text);
+  }
+  player.giveUp(); // 出错了，或者一站都没抄出来，没什么可放的
+  if (answer) showBoard();
+  else go('landing');
+}
+
+async function choose(key, poi_id, index = 0) {
+  if (busy) return;
+  const from = scene();
+  if (from === 'film') {
+    player.pickClock(key, index); // 选中的那座钟先长大，后台同时在核
+    hud.ask(null);
+  }
+  const [answer] = await Promise.all([
+    call(`/api/audits/${audit.id}/choices`, {key, poi_id}, '正在重新核'),
+    from === 'film' && wait(950),
+  ]);
+  if (!answer) {
+    if (from === 'film') player.goOn();
+    return showBoard(false); // 出错的那句话写在时刻表左边
+  }
+  audit = answer;
+  view = 'before';
+  if (from === 'board') return showBoard(false);
+  playing = report();
+  if (from === 'film') player.reload(report(), audit.skies, key);
+  else player.refresh(report(), audit.skies);
+}
+
+async function improve() {
+  if (busy) return;
+  const filming = scene() === 'hall';
+  trouble = null;
+  const arrived = filming && thinking();
+  const answer = await call(`/api/audits/${audit.id}/improve`, {}, '模型正在想怎么改，最多试 3 轮');
+  await arrived; // 模型答得再快，也等镜头进了钟楼再往下演
+  if (!answer) {
+    trouble = $('status').textContent;
+    return filming && player.gallery();
+  }
+  audit = answer;
+  view = 'after';
+  if (!filming) return showBoard();
+  const left = audit.improved.report.counts.BLOCKER;
+  await player.conclude(left ? `还剩${left}处` : '改好了', left === 0);
+  roll();
+}
+
+// 等模型想的时候，到钟楼里看光流。进到钟楼里才算完
+function thinking() {
+  const stuck = audit.report.days.flatMap(day => day.stops).filter(stop => stop.state === 'BLOCKER');
+  hud.noStrip();
+  hud.waiting('模型正在想怎么改', [
+    '最多试 3 轮。改完由代码重新核，一站都不会删。',
+    '它只能交一张改动单：挪时间、换天，或者换成开着的景点。',
+    '必须改的站真的变少了，才算改成。',
+  ]);
+  return player.think(stuck.map(stop => stop.place ?? stop.name));
+}
+
+// ---- 换幕 ----
+
+function go(next) {
+  document.body.dataset.scene = next;
+  player?.run(next !== 'board');
+  hud?.tools(next, loud, busy);
+}
+
+// 放片子。text：原文，给了就先演「字被吸进钟里」
+function roll(text = null) {
+  playing = report();
+  if (view === 'after') player.screen(report(), audit.skies, {before: audit.report});
+  else player.screen(report(), audit.skies, {text});
+}
+
+function showBoard(jump = true) {
+  go('board');
+  editing(audit === null);
+  if (!audit) return $('board').replaceChildren(...intro);
+  markText($('text').value, audit.report.days.flatMap(day => day.stops)); // prettier-ignore
+  const switchTo = which => {
+    view = which;
+    showBoard(false);
+  };
+  drawBoard(audit, view, {choose, improve, back: player && toShow, view: switchTo});
+  if (!jump) return;
+  const title = $('board').querySelector('h2');
+  title.focus({preventScroll: true});
+  title.scrollIntoView({block: 'nearest'});
+}
+
+function toShow() {
+  if (!audit) return go('landing');
+  if (playing === report()) return go(player.state.mode);
+  go('film'); // 在时刻表里换过一份，重新放
+  roll();
+}
+
+function home() {
+  audit = playing = trouble = null;
+  view = 'before';
+  editing(true);
+  say('');
+  hud.clearSign();
+  hud.noStrip();
+  player.home();
+}
+
+// ---- 画面 ----
+
+// 布达佩斯现在几点。只给开场那座钟用，和核验无关
+const budapest = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Budapest',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+function budapestHour() {
+  const [h, m] = budapest.format(new Date()).split(':').map(Number);
+  return h + m / 60;
+}
+
+function makeShow() {
+  let card = () => {}; // 作品集转到第几张时，换站牌
+  let step = () => {}; // 钟楼里演到哪一步时，换站牌
+  let hour = budapestHour();
+  hud = makeHud({
+    ...{home, choose, improve},
+    board: () => showBoard(),
+    sound() {
+      loud = !loud;
+      player.setSound(loud);
+      hud.tools(scene(), loud, busy);
+    },
+    pause: () => player.pause(),
+    seek: t => player.seek(t),
+    later: () => player.goOn(),
+    gallery: () => player.gallery(),
+    turn: by => player.turn(by),
+    turnTo: i => player.turnTo(i),
+    dive: i => player.dive(i),
+    explain: () => player.explain(player.film.script.stops),
+    jump: i => player.watch.replay(player.film.script.stops, i + 1),
+    other() {
+      view = view === 'after' ? 'before' : 'after';
+      roll();
+    },
+  });
+  player = makePlayer($('screen'), $('curtain'), {
+    hour: () => hour,
+    mode(mode) {
+      if (mode === 'works' && !busy) step = hud.works(player.film.script.stops, audit);
+      if (scene() !== 'reading' || mode !== 'landing') go(mode);
+    },
+    film: script => hud.film(script, script.before && audit.improved),
+    frame: (shot, t, script) => hud.frame(shot, t, script, player.state.paused),
+    ask: beat => hud.ask(beat, beat ? player.film.places(beat.stop.key) : []),
+    hall: stops => (card = hud.hall(stops, audit, view, trouble)),
+    card: i => card(i),
+    watch: event => step(event),
+    tooSlow: () => fallBack('这台电脑放画面太吃力，先用时刻表。想看还可以点「回到画面」'),
+    lost: () => fallBack('显卡停了一下，先用时刻表。刷新页面可以回到画面'),
+  });
+  const tick = () => {
+    hour = budapestHour();
+    if (scene() !== 'landing') return;
+    hud.setClock(budapest.format(new Date()));
+    hud.setWhen('布达佩斯现在');
+  };
+  setInterval(tick, 1000);
+  go('landing');
+  tick();
+  player.play();
+}
+
+let complained = false; // 说过一次放不动，就不再说了
+function fallBack(message) {
+  if (complained) return;
+  complained = true;
+  showBoard();
+  say(message, true);
+}
+
+setUpDesk(start);
+try {
+  makeShow();
+  setUpControls(player, scene, () => busy);
+  // 系统里开了「减少动态效果」的人，先看时刻表，想看画面自己点
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) showBoard();
+} catch (error) {
+  console.warn('画不了三维，只用时刻表：', error);
+  player = null;
+  showBoard();
+}

@@ -11,7 +11,8 @@
 - data/：事实源（YAML，人工核验），唯一真相来源；build/：scripts/build_db.py 生成的 SQLite，不进 git
 - src/travelkb/core/：纯逻辑，不依赖 MCP；src/travelkb/server.py：MCP 薄适配层
 - src/travelkb/workflow/：代码编排的核验流程（第 5 阶段）。只有「把行程抄成表格」和「出主意改行程」用模型，其余是代码
-- src/travelkb/web/：只在本机跑的核验网页，状态都存在后台
+- src/travelkb/web/：只在本机跑的核验网页，状态都存在后台。static/ 是页面用的脚本和样式，其中 film/ 是画面（见 docs/SHOW.md），
+  vendor/ 是第三方库，不要手改
 - tests/unit/ 用 fixtures 假数据测逻辑；tests/golden/ 用真实数据跑金标准；eval/ 端到端评测
 
 ## 铁律

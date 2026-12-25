@@ -39,6 +39,10 @@ class StopReport(BaseModel):
     poi_id: str | None = None
     city: str | None = None
     options: list[Option] = []
+    # 官网写的当天时段，照抄工具的返回：网页要把它画在钟面上
+    open: str | None = None
+    close: str | None = None
+    last_entry: str | None = None
     rule_ids: list[str] = []
     source_url: str | None = None
     verified_at: dt.date | None = None
@@ -230,6 +234,8 @@ def _with_next_date(verdict: dict) -> str:
 
 def _add_evidence(stop: StopReport, verdict: dict) -> None:
     stop.status = verdict["status"]
+    stop.open, stop.close = verdict["open"], verdict["close"]
+    stop.last_entry = verdict["last_entry"]
     stop.rule_ids = verdict["rule_ids"]
     stop.source_url = verdict["source_url"]
     if verdict["verified_at"]:

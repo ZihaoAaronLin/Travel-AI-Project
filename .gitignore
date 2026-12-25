@@ -16,3 +16,9 @@ eval/groups/mcp*.json
 
 # 个人的旅行笔记：仓库是公开的，默认不进 git
 notes/
+
+# 录像和参考视频：太大，有的还不是我们的
+*.mp4
+*.MP4
+*.mov
+*.MOV
