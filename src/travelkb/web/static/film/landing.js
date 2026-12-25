@@ -110,11 +110,12 @@ export function makeLanding(stage, dial) {
   }
 
   // 谱子铺在表单左边那块空地里：右边不碰着字，远处那一头正对着月亮
-  function unroll({t, built, side, moon}, room) {
+  function unroll({t, wait, side, moon}, room) {
     const u = notes.uniforms;
     const reach = side + Math.tan(angleAt(Math.min(room - 0.045, 0.66), side)) * (EYE.z + 49);
     const squeeze = clamp((reach - HERO.x) / (35.5 - HERO.x), 0.35, 1.2);
-    notes.group.visible = built < MELODY.length + 12;
+    u.uHush.value = 1 - smooth(ramp(wait, 0, 0.6));
+    notes.group.visible = t < STRIKES.at(-1) + 13 * BEAT && u.uHush.value > 0;
     u.uNow.value = t;
     u.uCenter.value.copy(hero.group.position);
     u.uTurn.value = HERO.turn;

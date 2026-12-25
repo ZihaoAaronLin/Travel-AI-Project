@@ -33,6 +33,7 @@ const [X, Z] = [
 export function makeNotes(shared) {
   const own = {
     uNow: {value: 0}, // 开场第几秒
+    uHush: {value: 1}, // 还没弹完就按了「核验」：整行谱淡出去，1 是没人打断
     uCenter: {value: new Vector3()}, // 钟心在哪、朝哪偏
     uTurn: {value: 0},
     uSqueeze: {value: 1}, // 窗口窄的时候，谱子收成几成
@@ -177,7 +178,7 @@ function staffMaterial(uniforms) {
     fragmentShader: `
     ${COMMON}
     ${SHEET}
-    uniform float uMirror;
+    uniform float uMirror, uHush;
     varying vec2 vPlace;
     void main() {
       float v = vPlace.y, pixel = fwidth(v), away = abs(v - clamp(floor(v + .5), 0., 4.));
@@ -186,7 +187,8 @@ function staffMaterial(uniforms) {
       float played = playhead(), s = vPlace.x;
       float here = unrolled(s) * smoothstep(played - 5., played + 3., s); // 弹过去的那一段化掉
       float glow = 1. + 2.2 * exp(-pow((s - played) * .14, 2.)) * step(${FIRST} - .4, uNow);
-      gl_FragColor = vec4(vec3(.62, .72, .90) * line * here * glow * .85 * (1. - .45 * uMirror), 1.);
+      gl_FragColor = vec4(vec3(.62, .72, .90) * line * here * glow * .85 * (1. - .45 * uMirror) * uHush,
+        1.);
     }
   `,
   });
@@ -206,7 +208,7 @@ function noteMaterial(uniforms) {
     attribute vec2 aWay;
     attribute vec3 aGoal, aLook;
     uniform vec3 uCenter;
-    uniform float uTurn, uMirror;
+    uniform float uTurn, uMirror, uHush;
     varying vec2 vUv;
     varying vec3 vTint;
     vec3 onDial(vec2 p) {
@@ -245,7 +247,7 @@ function noteMaterial(uniforms) {
       vec3 silver = mix(vec3(.80, .86, 1.), vec3(1., .90, .72), go);
       vec3 struck = vec3(1.9, 1.25, .62) * exp(-max(since, 0.) * .9) * step(0., since) * (1. - .75 * shard);
       vTint = (silver * mix(.62, .34, shard) * (1. + arc * .45) + struck) * seen * left
-        * (1. - .55 * uMirror);
+        * (1. - .55 * uMirror) * uHush;
     }
   `,
     fragmentShader: `
