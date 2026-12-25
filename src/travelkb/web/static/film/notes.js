@@ -146,9 +146,10 @@ const SHEET = /* glsl */ `
       return vec3(x, ${LOW} + high * ${SPACE} * small() + swell * (1. + s * .004), home.y
         + .3 * sin(s * .08 + uTime * .5));
     }
-    // 谱子从月亮底下铺过来：第几米已经看得见了
+    // 谱子从月亮底下铺过来：第几米已经看得见了。远处走得快，到了跟前慢下来
     float unrolled(float s) {
-      float front = mix(${LONG}., -60., smoothstep(.6, 2.7, uNow));
+      float left = 1. - clamp((uNow - .6) / 2.7, 0., 1.);
+      float front = mix(-60., ${LONG}., pow(left, 2.2));
       return smoothstep(front, front + 60., s);
     }
     // 弹到谱子上第几米了。24 个音弹完，剩下的线越退越快，一路退回月光里
