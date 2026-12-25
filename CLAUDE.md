@@ -10,7 +10,8 @@
 ## 结构
 - data/：事实源（YAML，人工核验），唯一真相来源；build/：scripts/build_db.py 生成的 SQLite，不进 git
 - src/travelkb/core/：纯逻辑，不依赖 MCP；src/travelkb/server.py：MCP 薄适配层
-- src/travelkb/workflow/：代码编排的核验流程（第 5 阶段）。只有「把行程抄成表格」用模型，其余是代码
+- src/travelkb/workflow/：代码编排的核验流程（第 5 阶段）。只有「把行程抄成表格」和「出主意改行程」用模型，其余是代码
+- src/travelkb/web/：只在本机跑的核验网页，状态都存在后台
 - tests/unit/ 用 fixtures 假数据测逻辑；tests/golden/ 用真实数据跑金标准；eval/ 端到端评测
 
 ## 铁律
@@ -28,5 +29,6 @@
 - uv run pytest
 - uv run mcp dev src/travelkb/server.py
 - uv run python scripts/validate_data.py
-- uv run python scripts/audit.py 行程.txt（核验一份现成的行程，出报告）
+- uv run python scripts/web.py（打开核验网页）
+- uv run python scripts/audit.py 行程.txt（在终端里核验，同样的流程）
 - uv run python scripts/build_db.py（生成 build/travelkb.sqlite，只有 query_kb / 评测 A2 组用）
