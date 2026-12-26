@@ -27,10 +27,11 @@ export function makeFleet(shared) {
   // spot(横着几成, 离镜头几米) → 水面上哪一点；moon、edge：月亮在画面横着几成处、最右能到几成处；dim：整串暗下去多少
   function show(t, {moon, edge, dim, spot}) {
     group.visible = t > LIGHTS[0] && dim < 1;
+    const bend = edge - moon > 0.07 ? 1 : -0.75; // 月亮右边没地方了，水路就往左弯
     for (const {mesh, uniforms, at, u, away, aside, phase} of boats) {
       const since = Math.max(0, t - at);
       const adrift = 16 * (1 - Math.exp(-since / 70)); // 点亮以后，顺着水慢慢漂远一点
-      const place = Math.min(moon + LANE.at(u) + aside + 0.004 * Math.sin(t * 0.2 + phase), edge);
+      const place = Math.min(moon + bend * LANE.at(u) + aside + 0.004 * Math.sin(t * 0.2 + phase), edge);
       const {x, z} = spot(place, away + adrift);
       const size = uniforms.uSize.value;
       mesh.position.set(x, (0.86 + 0.05 * Math.sin(t * 0.9 + phase)) * size, z);
