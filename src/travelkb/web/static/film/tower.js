@@ -456,10 +456,12 @@ function makeFloor(shared) {
       c += gold * on2 * (track * mix(1., stripe, late) + .035 + ink * .5);
       // 到达时刻：从灯帘底下伸出去的一根针
       float swing = abs(mod(hour - uAt.x + 12., 24.) - 12.) / 24. * 6.2831853 * r;
-      float wide = mix(.012, .055, smoothstep(${FLOOR_FROM.toFixed(2)}, ${RING_TO}, r));
+      float wide = mix(.008, .034, smoothstep(${FLOOR_FROM.toFixed(2)}, ${RING_TO}, r));
       float hand = smoothstep(wide + .015, wide - .015, swing) * smoothstep(2.6, 3.4, r)
         * smoothstep(${RING_TO}, ${RING_TO} - .06, r) * uAt.y;
-      c = mix(c, uTone * 1.5, hand);
+      c = mix(c, uTone, hand);
+      // 针底下晕开一小片同样的颜色，只在钟点圈里
+      c += uTone * uTone * exp(-swing * swing * 7.) * band * uAt.y * (.10 + .22 * uBlaze);
       gl_FragColor = vec4(c, 1.);
     }
   `,

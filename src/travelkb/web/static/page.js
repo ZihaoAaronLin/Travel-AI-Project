@@ -108,21 +108,21 @@ async function improve() {
   audit = answer;
   view = 'after';
   if (scene() === 'board') return showBoard();
-  const left = audit.improved.report.counts.BLOCKER;
-  await player.conclude(left ? `还剩${left}处` : '改好了', left === 0);
+  const {blockers_before: total, report: fixed} = audit.improved;
+  hud.concluded(audit.improved);
+  await player.conclude(1 - fixed.counts.BLOCKER / Math.max(total, 1));
   roll();
 }
 
 // 等模型想的时候，到钟楼里看光流。进到钟楼里才算完
 function thinking() {
-  const stuck = audit.report.days.flatMap(day => day.stops).filter(stop => stop.state === 'BLOCKER');
   hud.noStrip();
   hud.waiting('模型正在想怎么改', [
     '最多试 3 轮。改完由代码重新核，一站都不会删。',
     '它只能交一张改动单：挪时间、换天，或者换成开着的景点。',
     '必须改的站真的变少了，才算改成。',
   ]);
-  return player.think(stuck.map(stop => stop.place ?? stop.name));
+  return player.think();
 }
 
 // ---- 换幕 ----

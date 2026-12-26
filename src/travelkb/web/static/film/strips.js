@@ -3,9 +3,8 @@
 import {BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial} from '../vendor/three.js';
 import {random} from './crowd.js';
 import {COMMON} from './glsl.js';
-import {COLUMN, LIGHT} from './lamps.js';
+import {COLUMN, LIGHT, THREADS} from './lamps.js';
 
-const THREADS = 264;
 const HALF = 0.0052; // 一根丝一半多粗（米）
 const DROP = [0.09, 0.05, 0.02, 0]; // 末端是一颗小水滴，这几处要多摆几个点
 
@@ -24,7 +23,8 @@ function curtainGeometry() {
     const turn = i / THREADS;
     const angle = turn * Math.PI * 2;
     const radius = COLUMN.radius - (i % 3) * 0.07; // 里外三层
-    const long = COLUMN.top - COLUMN.foot + 0.16 * Math.sin(angle * 3) - (i % 3) * 0.1 + rnd() * 0.05; // 下沿有一点起伏
+    const cut = 0.62 * (1 - Math.cos(angle + 0.75)); // 下沿一刀斜切：左前边最低，右后边最高
+    const long = COLUMN.top - COLUMN.foot - cut - (i % 3) * 0.07 + rnd() * 0.03;
     const rows = [0, 0.2, 0.4, 0.6, 0.8].map(u => u * long).concat(DROP.map(d => long - d));
     const seed = rnd();
     const base = position.length / 3;
@@ -47,6 +47,9 @@ function curtainGeometry() {
 function threadMaterial(shared) {
   return new ShaderMaterial({
     side: DoubleSide,
+    transparent: true, // 玻璃是透的：看得见后面那面钟，只挡掉一点点
+    premultipliedAlpha: true,
+    depthWrite: false,
     uniforms: {...shared, uSway: {value: 0}, uIdle: {value: 0.4}},
     vertexShader: `
     attribute vec4 aData;
@@ -87,10 +90,11 @@ function threadMaterial(shared) {
       vec3 on = tape(vData.y, s, 0.) * (.10 + .90 * front);
       // 平时：玻璃丝自己吃到一点灯光，像很细的银线；光流过的时候让开
       float calm = 1. / (1. + 9. * max(on.r, max(on.g, on.b)));
-      vec3 glass = vec3(.20, .22, .27) * uIdle * (.30 + .70 * fract(vData.w * 7.))
-        * (.45 + .55 * noise(vec2(vData.y * 40., s * .8 - uTime * .10)));
-      glass += room(reflect(-V, N), .1) * .5 + vec3(.55, .58, .64) * vDrop * uIdle;
-      gl_FragColor = vec4((glass * calm * (.4 + .6 * front) + on * 2.3) * vCover, 1.);
+      float gleam = noise(vec2(vData.y * 40., s * .8 - uTime * .10)); // 透明的丝，只有几段在反光，慢慢挪
+      vec3 glass = vec3(.22, .25, .32) * uIdle * fract(vData.w * 7.) * gleam * gleam * gleam;
+      glass += room(reflect(-V, N), .1) * .16 + vec3(.80, .84, .92) * vDrop * uIdle;
+      float solid = mix(.16, .85, vDrop) + .5 * clamp(max(on.r, on.b), 0., 1.); // 水滴和正在发光的地方才实一点
+      gl_FragColor = vec4((glass * calm * (.4 + .6 * front) + on * 2.3) * vCover, min(solid, 1.) * vCover);
     }
   `,
   });

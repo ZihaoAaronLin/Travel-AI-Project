@@ -327,8 +327,8 @@ export function makePlayer(canvas, curtain, on) {
     );
   }
   const explain = stops => enterWorks(() => watch.replay(stops)); // 把核过的每一站重放一遍
-  const think = names => enterWorks(() => watch.think(names)); // 模型在想怎么改，光一阵一阵地流
-  const conclude = (text, good) => new Promise(done => watch.conclude(text, good, done)); // 想好了：最后落下一行字
+  const think = () => enterWorks(() => watch.think()); // 模型在想怎么改，光雨一阵一阵地落
+  const conclude = share => new Promise(done => watch.conclude(share, done)); // 想好了：share 是改成了几成
 
   // ---- 每一帧 ----
 

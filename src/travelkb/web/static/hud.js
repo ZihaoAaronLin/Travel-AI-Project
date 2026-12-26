@@ -127,6 +127,8 @@ export function makeHud(acts) {
     }, 6500);
   }
 
+  const concluded = improved => message(verdictOnFix(improved), []); // 改完了，结果就用平常的字写
+
   // ---- 底下的细线：片子里是时间，作品集和钟楼里是第几站 ----
 
   // points：[{at: 在哪（0 到 1）, state, label, go}]
@@ -320,5 +322,19 @@ export function makeHud(acts) {
   }
 
   const noStrip = () => $('strip').replaceChildren();
-  return {setClock, setWhen, waited, tools, waiting, clearSign, film, frame, ask, hall, works, noStrip};
+  return {
+    setClock,
+    setWhen,
+    waited,
+    tools,
+    waiting,
+    concluded,
+    clearSign,
+    film,
+    frame,
+    ask,
+    hall,
+    works,
+    noStrip,
+  };
 }

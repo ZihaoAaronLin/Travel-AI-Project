@@ -1,11 +1,11 @@
-// 钟楼里演什么。两种演法：
-//   replay  把核过的每一站重放一遍：名字落下来 → 地上亮出开放时段 → 光流向几点到 → 出结论
-//   think   等模型想怎么改：月白的光一阵一阵地流，夹着那几站的名字
+// 钟楼里演什么。只有光，字都在画面左边。两种演法：
+//   replay  把核过的每一站重放一遍：落一阵光 → 地上亮出开放时段 → 光流向几点到 → 出结论
+//   think   等模型想怎么改：银色的光雨一阵密一阵疏
 // 这里只排先后，不下结论：每一站是开是关，都是后台报告里写好的。
 import {clamp} from './track.js';
 
 const INK = {OK: 'open', WARNING: 'open', BLOCKER: 'shut'}; // 其余的都是「说不准」
-const QUIET = 14; // 站多过这个数就不写大字了，不然一遍要看好几分钟
+const MANY = 14; // 站多过这个数就放快，不然一遍要看好几分钟
 
 // works：钟楼；play：放声音；on：演到哪了，告诉页面
 export function makeWatch(works, play, on) {
@@ -31,12 +31,11 @@ export function makeWatch(works, play, on) {
   function replay(stops, from = 0) {
     clear();
     if (from) works.reset();
-    works.state.speed = stops.length > QUIET ? 6 : 3.6;
+    works.state.speed = stops.length > MANY ? 6 : 3.6;
     if (from) return stopAt(stops, from - 1);
     on.watch?.({kind: 'model'});
     play('read');
-    works.curtain('model', {length: 7});
-    works.curtain('model', {length: 5, strength: 0.8});
+    works.rain({length: 9, drops: 620});
     after(3.2, () => stopAt(stops, 0));
   }
 
@@ -46,10 +45,10 @@ export function makeWatch(works, play, on) {
     const ink = INK[stop.state] ?? 'mist';
     on.watch?.({kind: 'stop', i});
     play('near');
-    if (stops.length <= QUIET) works.words(stop.place ?? stop.name, 'mist', 0.86);
-    const falls = works.waiting(); // 名字全部落出来还要几秒
+    if (stops.length <= MANY) works.rain({length: 3.4, drops: 150, strength: 0.8});
+    const falls = works.waiting(); // 这阵光全部落出来还要几秒
     after(falls * 0.7, () => works.face(stop, ink));
-    const lands = stop.hour === null ? falls + 0.9 : works.beam(stop.hour, ink); // 没写几点的，光没地方可指
+    const lands = stop.hour === null ? falls + 0.9 : works.stream(stop.hour); // 没写几点的，光没地方可指
     after(lands, () => {
       works.flash();
       play(ink === 'open' ? 'open' : ink === 'shut' ? 'shut' : 'twin');
@@ -60,28 +59,27 @@ export function makeWatch(works, play, on) {
 
   // ---- 等模型 ----
 
-  function think(names) {
+  function think() {
     clear();
     works.state.speed = 2.4;
     let turn = 0;
     loop = () => {
-      const name = names[(turn >> 1) % names.length];
-      if (turn++ % 2 && name) works.words(name, 'shut', 0.9);
-      else works.curtain('model', {length: 4 + (turn % 3) * 1.6, strength: 0.75 + (turn % 4) * 0.08});
+      const heavy = turn++ % 3 === 0; // 一阵密，两阵疏
+      works.rain({length: heavy ? 5.5 : 4, drops: heavy ? 420 : 130, strength: heavy ? 1 : 0.75});
     };
     loop();
   }
 
-  function conclude(text, good, done) {
+  // 想好了：光漫下来，地上的金圈画开。share：改成了几成；全改好了，圈才合上
+  function conclude(share, done) {
     clear();
-    works.state.speed = 3.6;
-    const ink = good ? 'open' : 'shut';
-    const starts = works.words(text, ink);
-    after(starts + 1.5, () => {
-      works.flash();
-      play(good ? 'finale' : 'rest');
+    works.state.speed = 4.2;
+    const lands = works.flood(share);
+    after(lands, () => {
+      works.close(share);
+      play(share === 1 ? 'finale' : 'rest');
     });
-    after(starts + 2.6, done);
+    after(lands + 2.4, done);
   }
 
   return {replay, think, conclude, step, clear};

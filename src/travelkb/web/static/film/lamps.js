@@ -3,6 +3,7 @@
 import {Color, Vector3, Vector4} from '../vendor/three.js';
 
 export const LAMPS = 8; // 点光源：灯帘上五盏，地上三盏
+export const THREADS = 264; // 灯帘上多少根玻璃丝
 export const COLUMN = {radius: 1.15, top: 5.5, foot: 0.75}; // 灯帘：半径、顶有多高、末端离地多高
 // 光往下走多远落到地上；落地的地方离中心多远
 export const FLOOR_AT = COLUMN.top;

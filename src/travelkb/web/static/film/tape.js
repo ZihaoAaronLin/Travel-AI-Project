@@ -1,20 +1,21 @@
-// 胶片：灯帘上放什么，先画在这张长长的图上。横着是绕灯帘一圈，竖着是先后。
+// 胶片：灯帘上的光先画在这张长长的图上。横着是绕灯帘一圈，竖着是先后。
 // 铜轮那头现在放到第几米（head），玻璃丝上离铜轮 s 米的一点就去读 head - s 那一行：
-// 于是画在胶片上的任何东西都会从上往下流，流到地面再散开。
+// 于是画在胶片上的任何东西都会从上往下流，流到地面再散开。只有光，没有字：字顺着丝往下淌，瘆人。
 import {CanvasTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping} from '../vendor/three.js';
-import {SERIF} from './fonts.js';
-import {COLUMN} from './lamps.js';
+import {random} from './crowd.js';
+import {THREADS} from './lamps.js';
+import {clamp, smooth} from './track.js';
 
 export const LOOP = 36; // 一卷胶片多长（米），放完从头接着用
+export const TAIL = 2.4; // 光点的尾巴最长几米
 const [W, H] = [512, 2048];
-const ACROSS = W / (2 * Math.PI * COLUMN.radius); // 横着一米是几个像素
 const DOWN = H / LOOP;
-const ROWS = 144; // 点光源要的平均颜色，分多少段算
+const [COLS, ROWS] = [128, 144]; // 点光源要的平均颜色：竖着分多少段算，每段横着看多少处
 
 export function makeTape() {
   const canvas = Object.assign(document.createElement('canvas'), {width: W, height: H});
   const g = canvas.getContext('2d');
-  const small = Object.assign(document.createElement('canvas'), {width: 1, height: ROWS});
+  const small = Object.assign(document.createElement('canvas'), {width: COLS, height: ROWS});
   const shrink = small.getContext('2d', {willReadFrequently: true});
   const texture = new CanvasTexture(canvas);
   Object.assign(texture, {flipY: false, colorSpace: '', wrapS: RepeatWrapping, wrapT: RepeatWrapping});
@@ -23,11 +24,12 @@ export function makeTape() {
     magFilter: LinearFilter,
     generateMipmaps: true,
   });
-  let average = new Uint8ClampedArray(ROWS * 4);
+  const average = new Float32Array(ROWS * 3);
   clear();
 
   function clear() {
     g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
     g.fillStyle = '#000';
     g.fillRect(0, 0, W, H);
     done();
@@ -46,111 +48,74 @@ export function makeTape() {
 
   function done() {
     texture.needsUpdate = true;
-    shrink.drawImage(canvas, 0, 0, 1, ROWS);
-    average = shrink.getImageData(0, 0, 1, ROWS).data;
+    shrink.drawImage(canvas, 0, 0, COLS, ROWS);
+    const {data} = shrink.getImageData(0, 0, COLS, ROWS);
+    average.fill(0);
+    for (let i = 0; i < data.length; i++) {
+      if (i % 4 === 3) continue;
+      const v = data[i] / 255; // 先换算成真正有多亮，再取平均：光点很稀，反过来算会差好几倍
+      average[Math.floor(i / 4 / COLS) * 3 + (i % 4)] += (v * v * (1.1 + 3.4 * v * v)) / COLS;
+    }
   }
 
-  const wipe = (from, length) => {
-    g.fillStyle = '#000';
-    g.fillRect(0, from * DOWN, W, length * DOWN);
-  };
-
-  const blank = (at, length) => paint(at, () => wipe(0, length));
-
-  // 一道光幕：前沿参差不齐、最亮，后面慢慢暗下去，像极光
-  function curtain(at, length, [r, g_, b], {seed = 1, strength = 1} = {}) {
-    const wave = x => {
-      const a = (x / W) * Math.PI * 2;
-      return (
-        0.5 +
-        0.2 * Math.sin(a * 2 + seed) +
-        0.17 * Math.sin(a * 5 + seed * 2.7) +
-        0.13 * Math.sin(a * 11 + seed * 5.1)
-      );
-    };
+  const blank = (at, length) =>
     paint(at, () => {
-      wipe(0, length + 1.4);
-      for (let x = 0; x < W; x++) {
-        const noise = Math.abs(Math.sin((x * 12.9898 + seed * 78.233) * 1.7) * 43758.5453) % 1;
-        const front = wave(x) * 1.3 * DOWN;
-        const reach = length * (0.35 + 0.65 * noise) * DOWN;
-        const level = strength * (0.3 + 0.7 * noise ** 1.4);
-        const fade = g.createLinearGradient(0, front, 0, front + reach);
-        const ink = (k, white = 0) => `rgb(${[r, g_, b].map(c => Math.round(255 * Math.min(1, c * k * level + white * level))).join()})`; // prettier-ignore
-        fade.addColorStop(0, '#000');
-        fade.addColorStop(0.02, ink(1.1, 0.42));
-        fade.addColorStop(0.09, ink(1, 0.1));
-        fade.addColorStop(0.4, ink(0.55));
-        fade.addColorStop(1, '#000');
-        g.fillStyle = fade;
-        g.fillRect(x, front, 1, reach);
-      }
-      // 再盖几百道长短不一的暗纹：光幕里才有影像的感觉，不是一块均匀的蓝
-      for (let i = 0; i < 420; i++) {
-        const dice = n => Math.abs(Math.sin((i + 1) * 12.9898 * n + seed * 7.7) * 43758.5453) % 1;
-        g.fillStyle = `rgba(0,0,0,${0.12 + 0.5 * dice(1.1)})`;
-        g.fillRect(
-          dice(2.3) * W,
-          (0.1 + dice(3.7) * length) * DOWN,
-          2 + dice(4.9) * 9,
-          (0.2 + dice(5.3) * 1.6) * DOWN,
-        );
-      }
-    });
-  }
-
-  // 一道窄光，只走 hour 那个方向：流到地上，就是一根指着几点的光做的指针
-  function beam(at, length, hour, [r, g_, b], {wide = 0.022, strength = 1} = {}) {
-    const x = (((hour - 12) / 24 + 0.5) % 1) * W;
-    paint(at, () => {
-      wipe(0, length);
-      for (const [k, level] of [
-        [3.4, 0.16],
-        [1.7, 0.42],
-        [1, 1],
-      ]) {
-        const half = wide * k * W;
-        const fade = g.createLinearGradient(0, 0, 0, length * DOWN);
-        const ink = v => `rgb(${[r, g_, b].map(c => Math.round(255 * Math.min(1, c * v * strength * level + (k === 1 ? 0.25 * v : 0)))).join()})`; // prettier-ignore
-        fade.addColorStop(0, '#000');
-        fade.addColorStop(0.04, ink(1));
-        fade.addColorStop(0.55, ink(0.7));
-        fade.addColorStop(1, '#000');
-        g.globalCompositeOperation = 'lighter';
-        g.fillStyle = fade;
-        g.fillRect(x - half, 0, half * 2, length * DOWN);
-      }
       g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, W, length * DOWN);
+    });
+
+  // 一阵光雨：一颗颗亮点顺着玻璃丝往下滑，头上最亮，后面拖一条尾巴。每颗只走一根丝。
+  // hour：给了就只落在朝着几点的那几根丝上，流到地上正好指着几点
+  function rain(at, length, ink, {drops, strength = 1, seed = 1, hour = null}) {
+    const next = random(seed * 7919 + 11);
+    const list = Array.from({length: drops}, () => {
+      const turn = hour === null ? next() : (hour - 12) / 24 + (next() + next() - 1) * 0.05;
+      const thread = Math.round(turn * THREADS);
+      const bright = 0.35 + 0.65 * next() ** 2;
+      return {
+        x: ((((thread / THREADS + 0.5) % 1) + 1) % 1) * W,
+        y: next() * length * DOWN,
+        tail: (0.35 + 0.65 * next()) * bright * TAIL * DOWN,
+        bright: bright * strength,
+      };
+    });
+    paint(at, () => {
+      g.globalCompositeOperation = 'lighter';
+      for (const {x, y, tail, bright} of list) {
+        const fade = g.createLinearGradient(0, y, 0, y + tail);
+        const tone = (k, white = 0) => `rgb(${ink.map(c => Math.round(255 * Math.min(1, (c * k + white) * bright))).join()})`; // prettier-ignore
+        fade.addColorStop(0, tone(1, 0.4));
+        fade.addColorStop(0.06, tone(0.95, 0.15));
+        fade.addColorStop(0.3, tone(0.5));
+        fade.addColorStop(1, '#000');
+        g.fillStyle = fade;
+        g.fillRect(x - W / THREADS / 2, y, W / THREADS, tail);
+      }
     });
   }
 
-  // 竖着写一行字。光往下流，所以最后一个字先出来，整行都落下来以后，从上往下读才是对的
-  function words(at, text, [r, g_, b], {strength = 1} = {}) {
-    const letters = [...text];
-    const size = Math.min(1.45, 4.9 / letters.length);
-    const length = letters.length * size;
+  // 一片很匀的光，没有边：慢慢亮起来，再慢慢暗下去。每根丝深浅差一点。
+  // peak：走到几成最亮；hold：亮到几成才开始暗
+  function veil(at, length, ink, {strength = 1, seed = 1, peak = 0.35, hold = peak}) {
+    const next = random(seed * 104729 + 7);
+    const each = Array.from({length: THREADS}, () => strength * (0.7 + 0.3 * next()));
     paint(at, () => {
-      wipe(0, length + 0.6);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.font = `700 100px ${SERIF}`;
-      g.fillStyle = `rgb(${[r, g_, b].map(c => Math.round(255 * c * strength)).join()})`;
-      const base = g.getTransform();
-      letters.forEach((letter, i) => {
-        const y = 0.3 + (letters.length - 1 - i + 0.5) * size;
-        g.setTransform(
-          (size * 0.94 * ACROSS) / 100,
-          0,
-          0,
-          (-size * 0.94 * DOWN) / 100,
-          W / 2,
-          base.f + y * DOWN,
-        );
-        g.fillText(letter, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      each.forEach((level, i) => {
+        const fade = g.createLinearGradient(0, 0, 0, length * DOWN);
+        for (let k = 0; k <= 16; k++) {
+          const u = k / 16;
+          const soft = smooth(clamp(u / peak)) * smooth(clamp((1 - u) / (1 - hold)));
+          fade.addColorStop(
+            u,
+            `rgb(${ink.map(c => Math.round(255 * Math.min(1, c * level * soft))).join()})`,
+          );
+        }
+        g.fillStyle = fade;
+        g.fillRect((i / THREADS) * W, 0, W / THREADS, length * DOWN);
       });
-      g.setTransform(base);
     });
-    return length + 0.6;
   }
 
   // 第 at 米的平均颜色：点光源用
@@ -158,13 +123,10 @@ export function makeTape() {
     const x = ((((at / LOOP) % 1) + 1) % 1) * ROWS - 0.5;
     const i = Math.floor(x);
     const f = x - i;
-    const read = (row, k) => {
-      const v = average[((row + ROWS) % ROWS) * 4 + k] / 255;
-      return v * v * (1.1 + 3.4 * v * v);
-    };
+    const read = (row, k) => average[((row + ROWS) % ROWS) * 3 + k];
     const mixed = k => read(i, k) * (1 - f) + read(i + 1, k) * f;
     return out.setRGB(mixed(0), mixed(1), mixed(2));
   }
 
-  return {texture, clear, blank, curtain, beam, words, glow};
+  return {texture, clear, blank, rain, veil, glow};
 }
