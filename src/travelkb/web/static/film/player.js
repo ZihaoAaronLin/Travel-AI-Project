@@ -18,6 +18,7 @@ import {makeWatch} from './watch.js';
 import {makeWorks} from './works.js';
 
 const OUT = 2.55; // 模型回来以后，字被吸进钟里要几秒
+const AHEAD = 0.25; // 开场的音提前几秒排给声卡
 
 // canvas：画在哪；curtain：盖在画面上的黑幕；on：发生了什么就叫哪个
 export function makePlayer(canvas, curtain, on) {
@@ -120,12 +121,13 @@ export function makePlayer(canvas, curtain, on) {
     ringing = loud;
   }
 
-  // 开场从第 from 秒走到第 to 秒，这一小段里该响的音。提前 0.12 秒排好：画面掉几帧，拍子也不会乱
+  // 开场从第 from 秒走到第 to 秒，这一小段里该响的音。提前 0.25 秒排好：画面掉几帧，拍子也不会乱；
+  // 装饰音和左手抢在拍子前面，也来得及
   function chime(from, to) {
     if (!ringing || !sound || S.busy !== null) return;
     for (const one of SOUNDS) {
       const wait = one.at - to;
-      if (one.at > from + 0.12 && wait <= 0.12)
+      if (one.at > from + AHEAD && wait <= AHEAD)
         sound.perform(one, context.currentTime + Math.max(wait, 0), BEAT / 2);
     }
   }

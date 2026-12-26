@@ -1,8 +1,8 @@
 // 一架施坦威 B 型三角琴：用得到的每个键，一条真的录音。wood 是一小块木头，当表针的滴答。
 // 来历和许可见 vendor/steinway/README.md。
 // 这里只管把录音拿来、解开；怎么弹在 sound.js。
-const ONCE = 'G#1 B1 D2 D#2 F#2 G#2 B2 D#3 F#3 G#3 A#3 B3 D4 F4 F#4 G4 A#4 C#5 E5 G5 C#6 E6 F#6 G#6 B6';
-const TWICE = 'D#4 G#4 B4 D#5 F#5 G#5 A#5 B5 D#6 D#7 wood'; // 连着响得多的备两条，轮着用
+const ONCE = 'G#1 B1 D2 D#2 F#2 G#2 B2 D#3 F#3 G#3 A#3 B3 C#4 D4 E4 F4 F#4 G4 A#4 C#5 E5 G5 C#6 E6 F#6 B6';
+const TWICE = 'D#4 G#4 B4 D#5 F#5 G#5 A#5 B5 D#6 G#6 D#7 wood'; // 连着响得多的备两条，轮着用
 const FOLDER = '../vendor/steinway/';
 
 const twice = TWICE.split(' ');

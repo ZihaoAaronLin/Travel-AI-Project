@@ -61,9 +61,25 @@ D#5/D#6+G#4,B4 G#5/B5 D#6/D#7 D#5/D#6+D#4,Fx4,C#5 Fx5/A#5 D#6/D#7
 G#3/D#4 B4/G#5 D#5/D#6
 """.split()
 
+# 第二遍主题，第 12 小节第 4 拍起，每行一个小节，写法同上；~ 后面是抢在拍子前面的装饰音。
+# 弹到第 20 小节，谱子在这里画了双小节线，下一段转到 B 大调。三份演奏记录对过
+AGAIN = """
+D#7/D#6 D#7/D#6 D#7/C#6
+B5/D#7+G#2~C#6 B5/D#7+D#3,B3 A#5/D#7 G#5/D#7+B2~A#5 Fx5/D#7+G#3,D#4 G#5/D#7
+A#5/D#7+D#3~Fx5,G#5 D#5/D#7+A#3,Fx4 D#5/D#6 E5/D#6+Fx4,A#4~F#5 D#5/D#6+Fx4,A#4 C#5/D#6
+B4/D#6+G#4~C#5 B4/D#6+G#4 A#4/D#6 G#4/D#6+B3,Cx4,E#4~A#4 Fx4/D#6+B3,Cx4,E#4 G#4/D#6
+A#4/D#6+D#3,Fx4 D#4/D#5 D#5/D#6 D#6/D#7 D#6/D#7 C#6/D#7
+B5/D#7+G#2~C#6 B5/D#7+D#3,B3 A#5/D#7 G#5/D#7+B2~A#5 Fx5/D#7+G#3,D#4 G#5/D#7
+A#5/D#7+D#3~Fx5,G#5 D#5/D#7+A#3,Fx4 D#5/D#6
+  E5/G#6+C#4,G#4,A#4~F#5 D#5/G#6+D#4,G#4,A#4 C#5/G#6+E4,G#4,A#4
+D#5/D#6+D#4,G#4,B4 G#5/B5 D#6/D#7 D#5/D#6+D#3,C#4,Fx4 Fx5/A#5 D#6/D#7
+G#2/B3 D#4/G#4 D#5/G#5 B5/D#6 G#6
+""".split()
+
 ASK = """
 import * as score from './score.js';
 const {MELODY, BELLS, BARS, STRIKES, HARP, INTRO, ANSWER, CODA, SOUNDS, BEAT} = score;
+const {AGAIN, LIGHTS} = score;
 const {frequency, staffStep} = score;
 const notes = MELODY.map((note, i) => {
   return {note, bell: BELLS[i], at: STRIKES[i], hz: frequency(note), step: staffStep(note)};
@@ -71,6 +87,7 @@ const notes = MELODY.map((note, i) => {
 const [e, f] = [staffStep('E4'), staffStep('F5')];
 const sounds = SOUNDS.map(({at, kind}) => ({at, kind}));
 const more = {harp: HARP, intro: INTRO, answer: ANSWER, coda: CODA, beat: BEAT, sounds};
+Object.assign(more, {again: AGAIN, lights: LIGHTS});
 console.log(JSON.stringify({notes, bars: BARS, a: frequency('A4'), e, f, ...more}));
 """
 
@@ -146,6 +163,34 @@ def test_the_answer_goes_round_the_clock_once_more(score):
     assert times[0] == pytest.approx(score["notes"][-1]["at"] + beat)
     gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
     assert gaps == [pytest.approx(beat)] * len(gaps)
+
+
+def test_the_second_time_is_the_one_in_print(score):
+    def written(on, off=None, chord=(), grace=()):
+        text = f"{on}/{off}" if off else on
+        text += f"+{','.join(chord)}" if chord else ""
+        return text + (f"~{','.join(grace)}" if grace else "")
+
+    assert [written(*one) for one in score["again"]] == AGAIN
+
+
+def test_the_second_time_follows_without_a_break(score):
+    beat = score["beat"]
+    answer = [one["at"] for one in score["sounds"] if one["kind"] == "answer"]
+    again = [one["at"] for one in score["sounds"] if one["kind"] == "again"]
+    assert len(again) == len(AGAIN) == 50
+    assert again[0] == pytest.approx(answer[-1] + beat)
+    gaps = [b - a for a, b in zip(again, again[1:], strict=False)]
+    assert gaps == [pytest.approx(beat)] * len(gaps)
+    assert again[-1] < score["coda"]["halo"]
+
+
+def test_each_lantern_is_lit_by_a_note(score):
+    # 江上 24 盏河灯，第二遍前半句一拍点一盏。灯亮的时刻必须真有一个音
+    again = [one["at"] for one in score["sounds"] if one["kind"] == "again"]
+    assert len(score["lights"]) == 24
+    for at in score["lights"]:
+        assert any(at == pytest.approx(note) for note in again), at
 
 
 def test_the_halo_lights_on_a_downbeat(score):

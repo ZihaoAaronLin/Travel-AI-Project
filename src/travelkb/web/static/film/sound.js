@@ -109,9 +109,15 @@ export function makeSound(ctx, piano = new Map()) {
     // 后半句的一拍：快收尾时，后半拍也唱起来
     answer({notes: [on, off], chord, sings, loud, hold}, at, half) {
       press(keyAt(on), at, {loud, hold});
-      if (sings) press(keyAt(off), at + half, {loud: loud - 0.08, hold: hold - half});
-      else press(keyAt(off), at + half, BELL);
+      if (off && sings) press(keyAt(off), at + half, {loud: loud - 0.08, hold: hold - half});
+      else if (off) press(keyAt(off), at + half, BELL);
       if (chord) PARTS.harp({notes: chord, hold}, at);
+    },
+    // 第二遍：装饰音抢在拍子前面，一眨眼弹掉
+    again({grace = [], ...rest}, at, half) {
+      const early = i => (grace.length - i) * 0.062;
+      grace.forEach((hz, i) => press(keyAt(hz), at - early(i), {loud: rest.loud - 0.14, hold: 0.08}));
+      PARTS.answer(rest, at, half);
     },
     // 左手的和弦。真人的左手是滚着按下去的，比旋律早一点点，旋律才浮得出来。slow：收尾的大和弦，慢慢滚上去
     harp({notes, hold, slow}, at) {

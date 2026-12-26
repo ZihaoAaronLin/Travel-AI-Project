@@ -21,8 +21,9 @@ import {COMMON} from './glsl.js';
 import {CODA} from './score.js';
 
 const TRIP = CODA.halo - CODA.rises + 0.6; // 飘带的头走完全程要几秒：跟着后半句走，最后一个和弦响起时正好到钟顶
-const LONG = 0.42; // 飘带有多长，占全程几成
-const STARS = 170;
+const LONG = 0.207; // 飘带有多长，占全程几成
+const LIFT = (CODA.lifts - CODA.rises) / TRIP; // 走到几成开始往上绕
+const STARS = 280;
 
 export function makeCoda(shared) {
   const own = {
@@ -54,20 +55,23 @@ const WAY = /* glsl */ `
     uniform vec3 uCenter, uFrom;
     const float CROWN = 19.2, RING = 4.7; // 光环比钟心高几米、半径几米
     vec3 way(float k) {
-      float turn = 1.15 - k * 12.2, rise = smoothstep(.40, .97, k);
+      float turn = 1.15 - k * 24.77, rise = smoothstep(${LIFT.toFixed(3)}, .985, k); // 绕将近四圈
       float wide = mix(22.5, RING, rise);
       vec3 around = uCenter + vec3(sin(turn) * wide, mix(.2, CROWN, rise) - cos(turn) * 3.2 * (1. - rise),
         cos(turn) * wide * mix(.72, 1., rise));
-      return mix(uFrom + vec3(0., sin(k * 20.) * .8, 0.), around, smoothstep(0., .17, k));
+      return mix(uFrom + vec3(0., sin(k * 40.) * .8, 0.), around, smoothstep(0., .084, k));
     }
     float headAt(float now) {
       return (now - ${CODA.rises.toFixed(2)}) / ${TRIP.toFixed(2)};
     }
     // 银里透着淡紫和浅蓝，越往上越金
     vec3 silk(float k, float v) {
-      float hue = .5 + .5 * sin(k * 15. + v * .9 - uTime * .8);
+      float hue = .5 + .5 * sin(k * 30. + v * .9 - uTime * .8);
       vec3 c = mix(vec3(.74, .70, 1.05), vec3(.56, .84, 1.05), hue);
-      return mix(c, vec3(1.2, .86, .46), smoothstep(.62, .98, k));
+      return mix(c, vec3(1.2, .86, .46), smoothstep(.80, .99, k));
+    }
+    float gapAt(float k) { // 五根线隔几米：越往上收得越紧
+      return mix(.56, .05, smoothstep(${LIFT.toFixed(3)}, .985, k));
     }
   `;
 
@@ -97,14 +101,14 @@ function scarfMaterial(uniforms) {
     varying vec3 vPlace; // [走到几成, 第几根线, 从头往后第几成]
     varying float vSheen;
     void main() {
-      float k = headAt(uNow) - position.x * ${LONG.toFixed(2)};
-      float at = clamp(k, 0., 1.), gap = mix(.56, .05, smoothstep(.45, .97, at)); // 线和线隔几米
-      vec3 here = way(at), next = way(min(at + .004, 1.)) - way(max(at - .004, 0.));
+      float k = headAt(uNow) - position.x * ${LONG.toFixed(3)};
+      float at = clamp(k, 0., 1.), gap = gapAt(at);
+      vec3 here = way(at), next = way(min(at + .002, 1.)) - way(max(at - .002, 0.));
       vec3 along = normalize(next), out_ = normalize(cross(along, vec3(0., 1., 0.)) + 1e-4);
-      float lean = .55 * sin(at * 17. + uTime * .9); // 像绸子一样侧来侧去
+      float lean = .55 * sin(at * 34. + uTime * .9); // 像绸子一样侧来侧去
       vec3 up = normalize(vec3(0., 1., 0.) * cos(lean) + out_ * sin(lean));
       vec3 p = here + up * (position.y - 2.) * gap
-        + vec3(0., .35 * sin(at * 40. - uTime * 2.), 0.) * (1. - smoothstep(.5, .9, at));
+        + vec3(0., .35 * sin(at * 81. - uTime * 2.), 0.) * (1. - smoothstep(.75, .95, at));
       p.y = max(p.y, .15);
       vPlace = vec3(k, position.y, position.x);
       vSheen = abs(dot(normalize(cameraPosition - p), normalize(cross(along, up))));
@@ -122,7 +126,7 @@ function scarfMaterial(uniforms) {
       if (k < 0. || k > 1.) discard;
       float pixel = max(fwidth(v), 1e-4), away = abs(v - clamp(floor(v + .5), 0., 4.));
       float line = clamp((.032 + pixel * .5 - away) / pixel, 0., 1.) * clamp(.10 / pixel, .22, 1.);
-      float ends = smoothstep(0., .05, q) * smoothstep(1., .55, q) * smoothstep(0., .05, k); // 头尾都是淡的
+      float ends = smoothstep(0., .05, q) * smoothstep(1., .55, q) * smoothstep(0., .025, k); // 头尾都是淡的
       // 线中间一层薄绸，侧着看才亮
       float film = smoothstep(-.5, .2, v) * smoothstep(4.5, 3.8, v) * mix(.10, .025, vSheen);
       gl_FragColor = vec4(silk(k, v) * (line * .85 + film) * ends * uHush * (1. - .5 * uMirror), 1.);
@@ -174,9 +178,9 @@ function confettiMaterial(uniforms) {
     void main() {
       float loose = aSpot.z, head = headAt(uNow);
       // 音符骑在飘带上；星星留在飘带经过的地方，慢慢往下落
-      float k = loose > .5 ? .06 + aSpot.x * .92 : head - aSpot.x * ${LONG.toFixed(2)};
+      float k = loose > .5 ? .03 + aSpot.x * .95 : head - aSpot.x * ${LONG.toFixed(3)};
       float age = (head - k) * ${TRIP.toFixed(2)} - .2 - aSeed.x * 1.4; // 飘带过去几秒了
-      float at = clamp(k, 0., 1.), gap = mix(.56, .05, smoothstep(.45, .97, at));
+      float at = clamp(k, 0., 1.), gap = gapAt(at);
       vec3 p = way(at) + vec3(0., (aSpot.y - 2.) * gap, 0.);
       p += loose * ((aSeed.yzw - .5) * vec3(3., 2., 3.)
         + vec3(sin(age * 1.3 + aSeed.y * 9.) * .5, -.55 * age, 0.) * step(0., age));
@@ -189,7 +193,7 @@ function confettiMaterial(uniforms) {
       vUv = vec2(aCell.x + position.x + .5, ${GRID}. - aCell.y - .5 + position.y) / ${GRID}.;
       float twinkle = .55 + .45 * sin(uTime * (3. + aSeed.y * 5.) + aSeed.z * 20.);
       float seen = loose > .5 ? smoothstep(0., .25, age) * (1. - smoothstep(.9, 2.6, age)) * twinkle
-        : smoothstep(.02, .09, k) * (1. - smoothstep(.50, .74, k));
+        : smoothstep(.01, .045, k) * (1. - smoothstep(.76, .90, k));
       vTint = silk(at, aSpot.y) * seen * mix(.95, 1.25, loose) * uHush * (1. - .5 * uMirror);
     }
   `,

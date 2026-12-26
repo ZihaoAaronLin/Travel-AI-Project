@@ -69,7 +69,7 @@ export function makeGate(shared, {fades = false} = {}) {
   for (const name of ['body', 'teeth', 'dial', 'iris']) shapes[name].userData.shared = true;
 
   const own = {
-    uBuilt: {value: 99}, // 拼到第几个钟点了，99 是早就拼好了
+    uBuilt: {value: 999}, // 拼到第几个钟点了，999 是早就拼好了
     uOpenAt: {value: -1}, // 几点开、几点关、最后入场、几点到
     uCloseAt: {value: -1},
     uLastEntry: {value: 99},

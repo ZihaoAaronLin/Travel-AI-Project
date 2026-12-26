@@ -3,6 +3,9 @@
 import {DoubleSide, ShaderMaterial} from '../vendor/three.js';
 import {DIAL_IN, DIAL_OUT, RADIUS} from './dial.js';
 import {COMMON} from './glsl.js';
+import {BEAT, CODA, FIRST} from './score.js';
+
+const LAPS = Math.round((CODA.halo - FIRST) / BEAT); // 音乐一共走几拍
 
 const VERTEX = `
     varying vec3 vWorld, vN, vAround, vAcross; // vAround：绕着钟走的方向，拉丝就是顺着它拉的；vAcross：钟面的右边
@@ -176,6 +179,10 @@ export function faceMaterial(uniforms) {
       float size = log2(max(pixel * 4.5, .02) / .02), a = floor(size), f = size - a;
       return flakes(p, V, .02 * exp2(a)) * (1. - f) + flakes(p + 7.7, V, .02 * exp2(a + 1.)) * f;
     }
+    // 钟拼完了、音乐还没完：第二圈起是 1，响到最后一个和弦就淡下去。片子里的钟没有音乐，一直是 0
+    float playing(float since) {
+      return step(24., since) * smoothstep(${LAPS + 3}., ${LAPS}., uBuilt);
+    }
     void main() {
       underwater();
     #ifdef HOLDING
@@ -222,9 +229,10 @@ export function faceMaterial(uniforms) {
       c = mix(c, mix(lines, vec3(.02, .015, .01), open_ * track * (1. - late)),
         clamp(rails * .8 + ties * .75, 0., 1.));
       c = mix(c, lines * 1.35, clamp(gem + dots * .8, 0., 1.));
-      // 后半句：一点光沿着最外圈的刻度走，一拍过一个钟点，拖一条短尾巴
-      float behind = uBuilt - 24. - hour; // 光走过去几个钟点了
-      c += vec3(1., .74, .40) * track * smoothstep(0., .10, behind) * exp(-behind * .95) * 1.5;
+      // 拼完以后：一点光沿着最外圈的刻度走，一拍过一个钟点，拖一条短尾巴
+      float behind = mod(uBuilt - hour, 24.); // 光走过去几个钟点了
+      c += vec3(1., .74, .40) * track * smoothstep(0., .10, behind) * exp(-behind * .95) * 1.5
+        * playing(uBuilt - hour);
       // 数字是一片片镶上去的金：把数字的图糊一点再看哪边高哪边低，边上就有了圆角，光一照有明有暗
       float soften = clamp(log2(.055 / max(pixel, .002)), 0., 3.);
       vec2 e = vec2(exp2(soften) * 1.1 / float(textureSize(uDial, 0).x), 0.);
@@ -232,13 +240,12 @@ export function faceMaterial(uniforms) {
       vec2 tilt = vec2(RISE(uv - e.xy) - RISE(uv + e.xy), RISE(uv - e.yx) - RISE(uv + e.yx));
       float shade = textureLod(uDial, uv + vec2(-.035, .05) / ${(DIAL_OUT * 2).toFixed(2)}, soften).r;
       c *= 1. - .75 * shade * (1. - ink.r); // 投在珐琅上的影子
-      // 这个钟点的音刚落下来：数字亮一下，再慢慢暗回去。前半句走一圈，后半句再走一圈
-      float struck = uBuilt - floor(hour + .5), again = struck - 24.;
+      // 这个钟点的音刚落下来：数字亮一下，再慢慢暗回去。每半句 24 拍，正好走一圈
+      float struck = uBuilt - floor(hour + .5), again = mod(struck, 24.), more = playing(struck);
       vec3 X = normalize(vAcross), Y = cross(N, X), M = normalize(N + (X * tilt.x + Y * tilt.y) * 1.5);
       vec3 letters = gilded(M, V, N, X, Y);
       letters *= mix(bright, 1.05, open_ * (1. - late * .55)); // 开放时段里的数字亮起来
-      letters *= 1. + 2.4 * step(0., struck) * exp(-struck * .42)
-        + 2.6 * step(0., again) * exp(-again * .42);
+      letters *= 1. + 2.4 * step(0., struck) * exp(-struck * .42) + 2.6 * more * exp(-again * .42);
       c = mix(c, letters, ink.r);
       c = mix(c, lines * 1.1, ink.g * .9);
       // 到达时刻：一根柳叶针，中间起脊，一面亮一面暗

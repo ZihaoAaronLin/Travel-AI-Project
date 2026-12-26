@@ -16,22 +16,23 @@ import {COMMON} from './glsl.js';
 // 河灯：木托上一只纸糊的方灯，漂在水上。代表你，走在镜头前面
 export function makeLantern(shared) {
   const material = new ShaderMaterial({
-    uniforms: {...shared, uPower: {value: 0}},
+    uniforms: {...shared, uPower: {value: 0}, uSize: {value: 1}, uPhase: {value: 0}},
     transparent: true,
     premultipliedAlpha: true, // 灯身挡得住后面，光晕只往上加：两样在一个材质里画
     depthWrite: false,
     vertexShader: `
+    uniform float uSize; // 放大几倍。远处的灯真按大小画就看不见了
     varying vec2 vP;
     void main() {
       vP = position.xy * 9.;
       vec4 p = modelViewMatrix * vec4(0., 0., 0., 1.);
-      p.xy += vP;
+      p.xy += vP * uSize;
       gl_Position = projectionMatrix * p;
     }
   `,
     fragmentShader: `
     ${COMMON}
-    uniform float uPower;
+    uniform float uPower, uPhase; // uPhase：每盏灯的火苗各晃各的
     varying vec2 vP;
     float box(vec2 p, vec2 half_, float round_) { // 到圆角方框的距离，里面是负的
       vec2 q = abs(p) - half_ + round_;
@@ -52,8 +53,10 @@ export function makeLantern(shared) {
         bar(abs(p.y) - .555, .026, soft));
       float lattice = max(bar(abs(p.y) - .20, .006, soft), bar(across - .5, .010, soft / .5)); // 细棂
       // 火苗在纸后面：靠下的地方最亮，一直轻轻地晃。纸有纤维，厚薄不匀
-      vec2 fire = vP - vec2(.05 + .02 * sin(uTime * 3.1), -.24 + .02 * sin(uTime * 4.7));
-      float flame = exp(-dot(fire, fire) * 5.5) * (.94 + .06 * sin(uTime * 7.3) * sin(uTime * 2.9));
+      vec2 fire = vP - vec2(.05 + .02 * sin((uTime + uPhase) * 3.1), -.24
+        + .02 * sin((uTime + uPhase) * 4.7));
+      float flame = exp(-dot(fire, fire) * 5.5)
+        * (.94 + .06 * sin((uTime + uPhase) * 7.3) * sin((uTime + uPhase) * 2.9));
       float fibre = .90 + .16 * noise(p * vec2(52., 13.)) + .10 * noise(p * 21. + 4.);
       vec3 lit = mix(vec3(.52, .135, .026), vec3(1.55, .92, .36), flame) * (.50 + 1.25 * flame) * fibre
         * mix(.66, 1., right);
