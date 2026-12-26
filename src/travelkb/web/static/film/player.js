@@ -151,13 +151,17 @@ export function makePlayer(canvas, curtain, on) {
   function enter(mode) {
     S.mode = mode;
     S.blend = null;
+    stand(mode);
+    if (mode === 'landing') stage.camera.clearViewOffset();
+    on.mode?.(mode);
+  }
+  // 四套布景共用一个舞台，一次只立一套
+  function stand(mode) {
     if (mode === 'film') film.reveal();
     else film.hide();
     if (mode !== 'hall') hall.hide();
     if (mode !== 'works') works.hide();
     if (mode !== 'landing') landing.hide();
-    else stage.camera.clearViewOffset();
-    on.mode?.(mode);
   }
 
   // ---- 开场 ----
@@ -254,7 +258,7 @@ export function makePlayer(canvas, curtain, on) {
 
   // 每一站取一张定格，最后一张是整部片子的结尾
   function stills() {
-    film.reveal();
+    stand('film'); // 从作品集或钟楼里过来时，先把它们收走，不然会被拍进卡片
     const moments = [...film.script.beats.map(beat => beat.still), film.script.duration - 0.05];
     return moments.map(t => {
       film.show(t, S.clock);
