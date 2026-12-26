@@ -11,7 +11,7 @@ export const MELODY = [
 const OCTAVE = [6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5]; // 每一声铃在第几个八度
 export const BELLS = OCTAVE.map(octave => `D#${octave}`);
 export const BARS = [4, 10, 16, 22]; // 第几个音后面是小节线
-// 左手的和弦，用竖琴弹：第几个旋律音底下，按哪几个键
+// 左手的和弦：第几个旋律音底下，按哪几个键
 export const HARP = {
   5: ['G#3', 'D#4', 'B4'],
   8: ['B3', 'G#4', 'D#5'],
@@ -46,21 +46,31 @@ export const STRIKES = MELODY.map((_, i) => FIRST + i * BEAT); // 每个音落�
 // gone：飘带散尽
 export const CODA = {rises: 11.2, halo: FIRST + 52 * BEAT, gone: 23.6};
 
-// 垫在底下的人声，没有词。[从第几拍起, 几拍, 哪几个音]，第 1 拍是第一个旋律音。
-// 前面都照左手的和声，只有最后一行是我们自己加的：转亮，到 B 大调
-const VOICES = [
-  [5, 6, ['G#3', 'B3', 'D#4']],
-  [11, 6, ['A#3', 'D#4', 'Fx4']],
-  [17, 6, ['G#3', 'B3', 'D#4']],
-  [23, 6, ['Fx3', 'A#3', 'D#4']],
-  [29, 6, ['G#3', 'B3', 'D#4']],
-  [35, 6, ['A#3', 'D#4', 'Fx4']],
-  [41, 3, ['G#3', 'B3', 'D#4']],
-  [44, 3, ['A#3', 'C#4', 'Fx4']],
-  [47, 4, ['G#3', 'B3', 'D#4']],
-  [51, 18, ['F#3', 'B3', 'D#4', 'F#4', 'B4']],
+// ---- 怎么弹 ----
+
+// 每一拍多重，0 到 1，一行一个小节，前半句、后半句接着排。弱起轻，往句子中间渐强，句尾收：
+// 几位钢琴家弹这一段都是这么走的
+const TOUCH = [
+  ...[0.44, 0.48, 0.5, 0.52],
+  ...[0.6, 0.56, 0.58, 0.6, 0.62, 0.56],
+  ...[0.64, 0.54, 0.54, 0.57, 0.5, 0.5],
+  ...[0.58, 0.5, 0.54, 0.52, 0.48, 0.5],
+  ...[0.46, 0.38],
+  ...[0.46, 0.5, 0.52, 0.55],
+  ...[0.62, 0.58, 0.6, 0.65, 0.63, 0.6],
+  ...[0.66, 0.55, 0.58, 0.58, 0.52, 0.46],
+  ...[0.6, 0.55, 0.58, 0.56, 0.5, 0.5],
+  ...[0.46, 0.42, 0.38],
 ];
-const LAST_CHORD = ['B2', 'F#3', 'B3', 'D#4', 'F#4', 'B4', 'D#5', 'F#5', 'B5']; // 光环亮起来的时候，竖琴从低到高划一把
+// 句尾和收束之前舍不得走，晚几十毫秒：第几拍（从 0 数）、晚几秒。画面还踩在拍子上，这点差别只听得出来，看不出来
+const LINGER = {22: 0.02, 23: 0.035, 39: 0.03, 40: 0.05, 41: 0.03, 46: 0.03, 47: 0.05, 48: 0.08};
+const [CLOSE, END] = [46, 52]; // 从第 46 拍落回主音起，踏板一直踩到第 52 拍，最后那个和弦
+// 踏板半小节换一次：第 beat 拍弹下去的音，响到下一次换踏板
+const held = beat => (beat < CLOSE ? 3 - ((beat + 2) % 3) : END - beat) * BEAT + 0.12;
+const played = beat => ({loud: TOUCH[beat], hold: held(beat), late: LINGER[beat] ?? 0});
+
+// 光环亮起来的时候，从最低的 B 一路滚上去。这个和弦是我们自己加的
+const LAST_CHORD = ['B1', 'F#2', 'B2', 'F#3', 'B3', 'D#4', 'F#4', 'B4', 'D#5', 'F#5', 'B5'];
 
 const LETTERS = {C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6};
 const SEMITONES = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
@@ -81,20 +91,15 @@ export function frequency(note) {
 // 开场里会响的每一样，按先后排好。放映机只管到点了叫哪一个
 export const SOUNDS = [
   ...INTRO.map(([beats, notes]) => ({at: FIRST - beats * BEAT, kind: 'intro', notes})),
-  ...MELODY.map((note, i) => ({at: STRIKES[i], kind: 'strike', notes: [note, BELLS[i]]})),
-  ...Object.entries(HARP).map(([n, notes]) => ({at: STRIKES[n - 1], kind: 'harp', notes})),
+  ...MELODY.map((note, i) => ({at: STRIKES[i], kind: 'strike', notes: [note, BELLS[i]], ...played(i)})),
+  ...Object.entries(HARP).map(([n, notes]) => ({at: STRIKES[n - 1], kind: 'harp', notes, ...played(n - 1)})),
   ...ANSWER.map(([on, off, chord], i) => ({
     at: FIRST + (MELODY.length + i) * BEAT,
     kind: 'answer',
     notes: [on, off],
     chord: chord?.map(frequency),
     sings: i >= SINGS,
-  })),
-  ...VOICES.map(([n, beats, notes]) => ({
-    at: FIRST + (n - 1) * BEAT,
-    kind: 'voices',
-    notes,
-    long: beats * BEAT,
+    ...played(MELODY.length + i),
   })),
   {at: CODA.halo, kind: 'harp', notes: LAST_CHORD, slow: true},
 ]

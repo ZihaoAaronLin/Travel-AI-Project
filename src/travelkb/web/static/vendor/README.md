@@ -1,5 +1,7 @@
 # 第三方库
 
+`steinway/` 是琴的录音，另有自己的说明。
+
 `three.js` 是 [three.js](https://threejs.org) 0.187.0 打包出来的一个文件，MIT 许可，原文见 `LICENSE`。
 网页不从网上加载任何东西，所以整个放在仓库里。不要手改。
 

@@ -12,6 +12,7 @@ import {makeLanding} from './landing.js';
 import {BEAT, CODA, SOUNDS} from './score.js';
 import {makeSound} from './sound.js';
 import {makeStage} from './stage.js';
+import {loadSteinway} from './steinway.js';
 import {clamp, mix, ramp, smooth} from './track.js';
 import {makeWatch} from './watch.js';
 import {makeWorks} from './works.js';
@@ -96,16 +97,17 @@ export function makePlayer(canvas, curtain, on) {
   let loud = false;
   let ringing = false; // 开场这一遍要不要把《钟》弹出声
   const play = name => loud && sound?.play(name);
-  function setSound(wanted) {
+  async function setSound(wanted) {
     loud = wanted;
     if (wanted && !context) {
       try {
         context = new AudioContext();
-        sound = makeSound(context);
-      } catch {
-        sound = null; // 没有声卡也照样放
+        sound = makeSound(context, await loadSteinway(context)); // 第一次点，先把琴搬来，不到一秒
+      } catch (error) {
+        console.warn('没有声音：', error); // 没有声卡、琴没搬来，画面都照样放
       }
     }
+    if (loud !== wanted) return; // 搬琴的时候又点了一下，听后来那下的
     if (wanted) context?.resume();
     sound?.volume(wanted ? 0.8 : 0);
     ringing = false;
