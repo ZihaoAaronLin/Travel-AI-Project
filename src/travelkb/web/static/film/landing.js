@@ -93,9 +93,11 @@ export function makeLanding(stage) {
     hero.gear.rotation.z = t * 0.012 + waited * 0.05 + pull * 1.4;
     u.uHand.value = Math.max(smooth(ramp(after, 2, 8)), wait);
     u.uArrive.value = (hour + wait * waited * 1.6) % 24; // 等的时候，指针慢慢往前走
-    u.uAperture.value = clamp(mix(0.7 * smooth(ramp(after, 5, 20)), 0.78, wait) + pull * 0.3);
+    const bloom = smooth(ramp(t, CODA.halo - 0.9, CODA.halo + 3.4)); // 最后一个和弦响起，光圈跟着旋开
+    u.uAperture.value = clamp(mix(0.7 * bloom, 0.78, wait) + pull * 0.3);
     u.uTwist.value = t * 0.012 + waited * 0.05 + pull * 1.6;
-    u.uFlash.value = 0.4 * bump(after, 0, 5, 7, 18) + wait * 0.12 + pull * 1.2;
+    const lit = 0.4 * bump(after, 0, 5, 7, 18) + 0.3 * bump(t, CODA.halo - 0.1, CODA.halo + 0.5, CODA.halo + 1, CODA.halo + 5); // prettier-ignore
+    u.uFlash.value = lit + wait * 0.12 + pull * 1.2;
     u.uTone.value.copy(GOLD);
   }
 
@@ -160,7 +162,8 @@ export function makeLanding(stage) {
     g.uEnd.value = ramp(out, 0.4, 0.96);
   }
 
-  // 水面以下那几个钟点的音，落进江里各荡一圈，最后一个音荡一大圈；之后隔一阵自己荡一小圈，像有鱼；河灯底下也有一点
+  // 水面以下那几个钟点的音，落进江里各荡一圈；拼完钟、收尾的和弦各荡一大圈；之后隔一阵自己荡一小圈，像有鱼；
+  // 河灯底下也有一点
   let last = 0;
   function ripple(t) {
     const nth = Math.floor(t / FISH);
@@ -169,7 +172,8 @@ export function makeLanding(stage) {
       const angle = ((i + 1) / 24) * Math.PI * 2; // 从正下方起，顺时针
       if (Math.cos(angle) * 13 > HERO.y && crossed(at - 0.12)) water.drop(HERO.x - Math.sin(angle) * 13, HERO.z + 2, 0.9, 0.09); // prettier-ignore
     });
-    if (crossed(STRIKES.at(-1) + 0.1)) water.drop(HERO.x, HERO.z, 3.4, 0.14);
+    for (const at of [STRIKES.at(-1) + 0.1, CODA.halo])
+      if (crossed(at)) water.drop(HERO.x, HERO.z, 3.4, 0.14);
     const beat = Math.floor(t / 1.9) * 1.9;
     if (beat > 7 && crossed(beat)) water.drop(lantern.mesh.position.x, lantern.mesh.position.z, 0.7, 0.02);
     if (nth > 1 && crossed(nth * FISH)) {

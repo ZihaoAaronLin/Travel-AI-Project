@@ -102,7 +102,6 @@ export function makePlayer(canvas, curtain, on) {
       try {
         context = new AudioContext();
         sound = makeSound(context);
-        sound.bed(context.currentTime + 0.1, 3600);
       } catch {
         sound = null; // 没有声卡也照样放
       }

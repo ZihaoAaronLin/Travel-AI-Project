@@ -1,5 +1,5 @@
-// 声音。没有录音文件，全是现场合成的：开场是《钟》的 24 个音，低音铺底，开门是一组钟声，撞门是一声闷响。
-// 整体很轻，默认是关的。
+// 声音。没有录音文件，全是现场合成的：开场是《钟》的 24 个音，开门是一组钟声，撞门是一声闷响。
+// 整体很轻，默认是关的。每个声音都有头有尾，响完就静：铺一层不停的低音，听着就是电流声。
 // 同一套代码也用来给录像配音，所以每个声音都写成「在第几秒响」。
 export function makeSound(ctx, out = ctx.destination) {
   const master = ctx.createGain(),
@@ -177,41 +177,32 @@ export function makeSound(ctx, out = ctx.destination) {
       air(at, {len: 0.07, gain: 0.05, from: 2200, to: 1100, q: 3, attack: 0.1, echo: 0.4});
     },
   };
-  function bed(at, len) {
-    // 垫在底下的长音
-    for (const [f, g] of [
-      [KEY / 4, 0.13],
-      [(KEY / 4) * 1.004, 0.13],
-      [KEY / 2, 0.05],
-      [(KEY / 2) * 1.498, 0.032],
-    ]) {
-      const o = ctx.createOscillator(),
-        l = ctx.createBiquadFilter(),
-        v = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.value = f;
-      l.type = 'lowpass';
-      l.frequency.setValueAtTime(180, at);
-      l.Q.value = 0.4;
-      v.gain.setValueAtTime(0, at);
-      v.gain.linearRampToValueAtTime(g, at + 3);
-      v.gain.setValueAtTime(g, at + len - 3);
-      v.gain.linearRampToValueAtTime(0, at + len);
-      o.connect(l);
-      l.connect(v);
-      send(v, 0.8, 0.3);
-      o.start(at);
-      o.stop(at + len + 0.1);
-    }
-  }
+
   // ---- 开场的《钟》----
 
-  // 一个旋律音，像小钢片琴；半拍以后，跟一声高音小铃
+  // 一个旋律音，像小钢片琴
+  function hammer(note, at, loud = 1) {
+    tone(note, at, {len: 1.8, gain: 0.24 * loud, type: 'triangle', attack: 0.004, echo: 0.8});
+    tone(note * 2, at, {len: 1, gain: 0.08 * loud, echo: 0.8});
+    tone(note * 5.02, at, {len: 0.16, gain: 0.03 * loud, attack: 0.002, echo: 0.5}); // 槌子碰上去那一下
+  }
+  // 前半句：一个旋律音，半拍以后跟一声高音小铃
   function strike({notes: [note, high]}, at, half) {
-    tone(note, at, {len: 1.8, gain: 0.24, type: 'triangle', attack: 0.004, echo: 0.8});
-    tone(note * 2, at, {len: 1, gain: 0.08, echo: 0.8});
-    tone(note * 5.02, at, {len: 0.16, gain: 0.03, attack: 0.002, echo: 0.5}); // 槌子碰上去那一下
+    hammer(note, at);
     bell(high, at + half, 0.034, 1.2);
+  }
+  // 后半句的一拍：左手有和弦就一起拨；快收尾时，后半拍也唱起来
+  function answer({notes: [on, off], chord, sings}, at, half) {
+    hammer(on, at);
+    if (sings) hammer(off, at + half, 0.6);
+    else bell(off, at + half, 0.034, 1.2);
+    if (chord) harp({notes: chord}, at);
+  }
+  // 引子里的八度，轻轻一下，像从对岸传过来
+  function intro({notes}, at) {
+    for (const note of notes)
+      tone(note, at, {len: 1.4, gain: 0.06, type: 'triangle', attack: 0.004, echo: 1});
+    bell(notes[1], at, 0.014, 1.1);
   }
   // 左手的和弦，竖琴从低到高拨过去。slow：慢慢划一把
   function harp({notes, slow}, at) {
@@ -259,13 +250,12 @@ export function makeSound(ctx, out = ctx.destination) {
         }
       }
   }
-  const PARTS = {strike, harp, voices};
+  const PARTS = {intro, strike, answer, harp, voices};
   return {
     perform: (one, at, half) => PARTS[one.kind](one, at, half),
     play(name, at = ctx.currentTime + 0.01) {
       cue[name]?.(at);
     },
-    bed,
     volume(v) {
       master.gain.setTargetAtTime(v, ctx.currentTime, 0.12);
     },

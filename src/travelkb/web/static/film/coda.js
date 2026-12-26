@@ -1,5 +1,6 @@
 // 开场的尾声，点缀，致敬《崩坏：星穹铁道》的歌者知更鸟。只学气质：没有用她的模型、立绘和歌。
-// 24 个音弹完，剩下的五根谱线从江上飘起来，绕着钟转一圈，越绕越高越细，在钟顶收成一圈光环；一路上散落星星。
+// 前半句弹完，剩下的五根谱线从江上飘起来，跟着后半句绕着钟转，越绕越高越细，最后一个和弦响起时在钟顶收成一圈光环；
+// 一路上散落星星。
 // 每一样在哪，全由「开场第几秒」算，不记状态。
 import {
   AdditiveBlending,
@@ -19,7 +20,7 @@ import {GRID, SPAN, cellOf, engrave} from './engrave.js';
 import {COMMON} from './glsl.js';
 import {CODA} from './score.js';
 
-const TRIP = 6.2; // 飘带的头走完全程要几秒
+const TRIP = CODA.halo - CODA.rises + 0.6; // 飘带的头走完全程要几秒：跟着后半句走，最后一个和弦响起时正好到钟顶
 const LONG = 0.42; // 飘带有多长，占全程几成
 const STARS = 170;
 

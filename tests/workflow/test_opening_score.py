@@ -35,13 +35,41 @@ LEFT_HAND = {
     23: "D#4 Fx4",
 }
 
+# 旋律之前的引子：离第一个旋律音还有几拍，按哪两个键。从第 2 小节第 5 拍起；弱起在第 4 小节第 3 拍，前面空一拍
+INTRO = """
+10 D#6 D#7
+9 D#6 D#7
+8 D#6 D#7
+7 D#4 D#5
+6 D#6 D#7
+5 D#6 D#7
+4 D#4 D#5
+3 D#6 D#7
+2 D#6 D#7
+""".strip().splitlines()
+
+# 后半句，第 8 小节第 3 拍起，每行一个小节。
+# 一拍写作「正拍/后半拍」，+ 后面是同时按下去的别的音。
+# 第 10 小节最后一拍，右手是升 C、升 D 两个音一起按：
+# 谱子这么写，两份钢琴家的演奏记录也这么弹
+ANSWER = """
+D#5/D#6 D#6/D#7 D#6/D#7 C#6/D#7
+B5/D#7+G#3,D#4,B4 B5/D#7 A#5/D#7 G#5/D#7+B3,G#4,D#5 Fx5/D#7 G#5/D#7
+A#5/D#7+D#4,A#4,Fx5 D#5/D#7 D#5/D#6 E5/D#6+Fx4,A#4 D#5/D#6 D#5/D#6+C#5
+D#5/D#6+G#4,B4 G#5/B5 D#6/D#7 D#5/D#6+D#4,Fx4,C#5 Fx5/A#5 D#6/D#7
+G#3/D#4 B4/G#5 D#5/D#6
+""".split()
+
 ASK = """
-import {MELODY, BELLS, BARS, STRIKES, HARP, CODA, SOUNDS, frequency, staffStep} from './score.js';
+import * as score from './score.js';
+const {MELODY, BELLS, BARS, STRIKES, HARP, INTRO, ANSWER, CODA, SOUNDS, BEAT} = score;
+const {frequency, staffStep} = score;
 const notes = MELODY.map((note, i) => {
   return {note, bell: BELLS[i], at: STRIKES[i], hz: frequency(note), step: staffStep(note)};
 });
 const [e, f] = [staffStep('E4'), staffStep('F5')];
-const more = {harp: HARP, coda: CODA, sounds: SOUNDS.map(({at, kind}) => ({at, kind}))};
+const sounds = SOUNDS.map(({at, kind}) => ({at, kind}));
+const more = {harp: HARP, intro: INTRO, answer: ANSWER, coda: CODA, beat: BEAT, sounds};
 console.log(JSON.stringify({notes, bars: BARS, a: frequency('A4'), e, f, ...more}));
 """
 
@@ -88,6 +116,45 @@ def test_pitch_and_place_on_the_staff(score):
 
 def test_the_harp_plays_the_left_hand_as_printed(score):
     assert {int(k): " ".join(v) for k, v in score["harp"].items()} == LEFT_HAND
+
+
+def test_the_introduction_is_the_one_in_print(score):
+    assert [f"{beats} {' '.join(keys)}" for beats, keys in score["intro"]] == INTRO
+
+
+def test_the_introduction_ends_before_the_tune_begins(score):
+    first = score["notes"][0]["at"]
+    intro = [one["at"] for one in score["sounds"] if one["kind"] == "intro"]
+    assert len(intro) == len(INTRO)
+    assert 0.6 < min(intro), "刚打开时画面还是黑的，太早就听不见了"
+    assert max(intro) < first
+
+
+def test_the_answering_phrase_is_the_one_in_print(score):
+    def written(on, off, chord=()):
+        return f"{on}/{off}" + (f"+{','.join(chord)}" if chord else "")
+
+    assert [written(*one) for one in score["answer"]] == ANSWER
+
+
+def test_the_answer_goes_round_the_clock_once_more(score):
+    # 前半句 24 拍拼钟，后半句 24 拍再走一圈，中间不断；多出来的一拍是落稳以后往上走的尾巴
+    times = [one["at"] for one in score["sounds"] if one["kind"] == "answer"]
+    beat = score["beat"]
+    assert len(times) == 24 + 1
+    assert times[0] == pytest.approx(score["notes"][-1]["at"] + beat)
+    gaps = [b - a for a, b in zip(times, times[1:], strict=False)]
+    assert gaps == [pytest.approx(beat)] * len(gaps)
+
+
+def test_the_halo_lights_on_a_downbeat(score):
+    # 光环和最后那个和弦落在小节的第一拍上：弱起 4 拍，之后每小节 6 拍
+    beats = (score["coda"]["halo"] - score["notes"][0]["at"]) / score["beat"]
+    assert beats == pytest.approx(round(beats))
+    assert (round(beats) - 4) % 6 == 0
+    assert score["coda"]["halo"] > max(
+        one["at"] for one in score["sounds"] if one["kind"] == "answer"
+    )
 
 
 def test_the_coda_waits_for_the_last_note(score):
