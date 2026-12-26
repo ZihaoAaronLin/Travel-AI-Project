@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 
 TIMEOUT_S = 180
+# 没登录、登录过期、登录被收回，原话里都有这一句（code.claude.com/docs/en/errors，2026-12-26 核对）
+SIGN_IN = "Please run /login"
 
 
 class LlmError(Exception):
@@ -64,7 +66,17 @@ def _structured_output(done: subprocess.CompletedProcess) -> dict:
         raise NoAnswer("模型试了几次，格式都不对")
     # subtype 写着 success 也可能是失败，要看 is_error
     if payload.get("is_error"):
-        raise LlmError(f"claude 报错：{payload.get('result') or payload.get('subtype')}")
+        raise LlmError(_explain(str(payload.get("result") or payload.get("subtype"))))
     if "structured_output" not in payload:
         raise NoAnswer(f"模型没有给出结果：{payload.get('result', '')}")
     return payload["structured_output"]
+
+
+def _explain(said: str) -> str:
+    """原话只说 /login，没说在哪儿敲。要登录的是终端里的 claude 命令，和 Claude 应用是两回事。"""
+    if SIGN_IN not in said:
+        return f"claude 报错：{said}"
+    return (
+        "终端里的 claude 命令没登录，或者登录过期了。在 Claude 应用里登录过也不算。"
+        f"打开终端运行 claude auth login，登录完再试一次。原话：{said}"
+    )

@@ -119,3 +119,30 @@ def test_model_is_passed_on_only_when_chosen():
 def test_failures_are_explained(run, says):
     with pytest.raises(LlmError, match=says):
         ask(run)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Not logged in · Please run /login",
+        "Login expired · Please run /login",
+        "OAuth token revoked · Please run /login",
+    ],
+)
+def test_login_trouble_says_where_to_log_in(said):
+    # 原话只说 /login，没说在哪儿敲。要讲清楚：是终端里的 claude，不是 Claude 应用；敲哪一句
+    with pytest.raises(LlmError) as failure:
+        ask(FakeRun({**OK, "is_error": True, "result": said}))
+
+    message = str(failure.value)
+    assert "终端" in message and "claude auth login" in message
+    assert said in message  # 原话留着，好查
+
+
+def test_a_bad_key_is_not_called_a_login_problem():
+    # 环境变量里的密钥坏了，登录多少次都没用，别把人往那儿指
+    with pytest.raises(LlmError) as failure:
+        ask(FakeRun({**OK, "is_error": True, "result": "Invalid API key · Fix external API key"}))
+
+    assert "Invalid API key" in str(failure.value)
+    assert "auth login" not in str(failure.value)

@@ -136,7 +136,7 @@ def _report_notes() -> None:
 
 def _report_claude_cli() -> None:
     found = shutil.which("claude")
-    print("✓ claude 命令：有" if found else "- claude 命令：没装。只有跑评测才需要，日常用不到")
+    print("✓ claude 命令：有" if found else "- claude 命令：没装。核验网页和跑评测要用")
 
 
 if __name__ == "__main__":

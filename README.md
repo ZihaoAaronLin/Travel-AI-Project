@@ -28,6 +28,13 @@
 
 4. 完全退出 Claude Desktop 再打开。工具菜单里应该有 travelkb。
 
+5. 要用核验网页或跑评测，还得有终端里的 `claude` 命令：照[官方说明](https://code.claude.com/docs/en/setup)装好，再登录一次。
+   它的登录和 Claude Desktop 是两回事，Desktop 里登录过也不算。
+
+   ```bash
+   claude auth login
+   ```
+
 以后想知道还能不能用，随时运行 `uv run python scripts/setup_desktop.py --check`，它只检查，什么都不改。
 
 ## 日常命令
