@@ -57,7 +57,7 @@ export const STRIKES = MELODY.map((_, i) => FIRST + i * BEAT); // 每个音落�
 const CLOSE = 94; // 从第一个旋律音数起（它是第 0 拍），第几拍落回主音：第 20 小节的头一拍
 const END = 100; // 第几拍响最后一个和弦：第 21 小节的头一拍
 
-// 第二遍前半句，从第 13 小节的头一拍起，一拍点一盏河灯
+// 第二遍前半句，从第 13 小节的头一拍起，24 拍：一拍洒下一段星河，桥上也亮一盏小灯
 export const LIGHTS = Array.from({length: 24}, (_, i) => FIRST + (52 + i) * BEAT);
 
 // 都是开场第几秒。rises：后半句一开始，谱线就飘起来；lifts：最后一句，飘带开始往上绕；halo：最后一个和弦，钟顶亮起光环；

@@ -11,74 +11,12 @@ const WIND = 0.7; // 风往哪边吹（弧度）
 const SLOW = 0.55; // 钟有三十米高，水慢一点才配得上
 const SLOPE = 0.0075; // 每道波最陡多少。很小，才叫「不兴」
 
-export function makeWater(shared) {
-  const mirror = makeMirror(shared, {sharp: 1});
-  const ripples = makeRipples();
-  const own = {
-    uDeep: {value: null}, // 水底的颜色
-    uReflection: {value: mirror.texture},
-    uInverse: {value: new Matrix4()}, // 屏幕上一点 → 世界里哪个方向
-    uForward: {value: new Matrix4()}, // 反过来
-    uScreen: {value: new Vector2(1, 1)}, // 画面有多少像素
-    uPixel: {value: 0.001}, // 一米远处，一个像素有多宽
-    uWaves: {value: breeze()},
-  };
-  const material = waterMaterial({...shared, ...own, ...ripples.shared});
-  const mesh = new Mesh(new PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), material);
-  mesh.frustumCulled = false;
-
-  // 每一帧画之前：河面跟着镜头走，涟漪往前算一步
-  function ready(renderer, camera, dt, height) {
-    mesh.position.set(camera.position.x, 0, camera.position.z);
-    own.uInverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-    own.uForward.value.copy(own.uInverse.value).invert();
-    own.uScreen.value.set(height * camera.aspect, height);
-    own.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / height;
-    const {elements: e} = camera.matrixWorld; // 第三列是镜头背对的方向：往前走 46 米，就是眼前那块水面
-    const flat = Math.hypot(e[8], e[10]) || 1;
-    ripples.step(
-      renderer,
-      dt,
-      camera.position.x - (e[8] / flat) * 46,
-      camera.position.z - (e[10] / flat) * 46,
-    );
-  }
-  return {mesh, mirror, material, ready, drop: ripples.drop};
-}
-
-// 二十道波叠在一起，方向在风的两边散开。深水里长波跑得快、短波跑得慢，照这个规矩算，看着就像真水
-function breeze() {
-  const next = random(1082);
-  return Array.from({length: WAVES}, (_, i) => {
-    const k = (Math.PI * 2) / (0.55 * 1.18 ** i); // 波长从半米到十三米
-    const angle = WIND + (next() + next() - 1) * 1.2;
-    return new Vector4(
-      Math.cos(angle) * k,
-      Math.sin(angle) * k,
-      Math.sqrt(9.8 * k) * SLOW,
-      next() * Math.PI * 2,
-    );
-  });
-}
-
-function waterMaterial(uniforms) {
-  return new ShaderMaterial({
-    uniforms,
-    vertexShader: `
-    void main() {
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-    }
-  `,
-    fragmentShader: `
-    ${COMMON}
-    uniform sampler2D uReflection, uRipples;
-    uniform mat4 uInverse, uForward;
-    uniform vec2 uScreen;
-    uniform vec3 uDeep, uPatch;
+// 水面这一点往哪边斜、斜多少。洒在水上的星河也用它，星星才跟着同一片水波晃
+export const SLOPES = /* glsl */ `
     uniform vec4 uWaves[${WAVES}];
-    uniform float uPixel;
-
-    // 风吹出来的细纹：这一点往哪边斜、斜多少。
+    uniform sampler2D uRipples;
+    uniform vec3 uPatch;
+    // 风吹出来的细纹。
     // 一个像素里挤了好几道的波看不清，不画，折算进 rough（有多粗糙），远处的水才不会闪
     vec2 breeze(vec2 p, vec2 ahead, float wide, float deep, out float rough) {
       vec2 sum = vec2(0.);
@@ -109,6 +47,77 @@ function waterMaterial(uniforms) {
         texture2D(uRipples, at + e.yx).x - texture2D(uRipples, at - e.yx).x);
       return d * 256. / uPatch.z * edge.x * edge.y;
     }
+  `;
+
+export function makeWater(shared) {
+  const mirror = makeMirror(shared, {sharp: 1});
+  const ripples = makeRipples();
+  const own = {
+    uDeep: {value: null}, // 水底的颜色
+    uReflection: {value: mirror.texture},
+    uInverse: {value: new Matrix4()}, // 屏幕上一点 → 世界里哪个方向
+    uForward: {value: new Matrix4()}, // 反过来
+    uScreen: {value: new Vector2(1, 1)}, // 画面有多少像素
+    uPixel: {value: 0.001}, // 一米远处，一个像素有多宽
+    uWaves: {value: breeze()},
+    uSilver: {value: 1e6}, // 离镜头这么多米以外，月光那道碎银让给星河
+  };
+  const material = waterMaterial({...shared, ...own, ...ripples.shared});
+  const mesh = new Mesh(new PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), material);
+  mesh.frustumCulled = false;
+
+  // 每一帧画之前：河面跟着镜头走，涟漪往前算一步
+  function ready(renderer, camera, dt, height) {
+    mesh.position.set(camera.position.x, 0, camera.position.z);
+    own.uInverse.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    own.uForward.value.copy(own.uInverse.value).invert();
+    own.uScreen.value.set(height * camera.aspect, height);
+    own.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / height;
+    const {elements: e} = camera.matrixWorld; // 第三列是镜头背对的方向：往前走 46 米，就是眼前那块水面
+    const flat = Math.hypot(e[8], e[10]) || 1;
+    ripples.step(
+      renderer,
+      dt,
+      camera.position.x - (e[8] / flat) * 46,
+      camera.position.z - (e[10] / flat) * 46,
+    );
+  }
+  const waves = {uWaves: own.uWaves, ...ripples.shared};
+  return {mesh, mirror, material, ready, waves, silver: own.uSilver, drop: ripples.drop};
+}
+
+// 二十道波叠在一起，方向在风的两边散开。深水里长波跑得快、短波跑得慢，照这个规矩算，看着就像真水
+function breeze() {
+  const next = random(1082);
+  return Array.from({length: WAVES}, (_, i) => {
+    const k = (Math.PI * 2) / (0.55 * 1.18 ** i); // 波长从半米到十三米
+    const angle = WIND + (next() + next() - 1) * 1.2;
+    return new Vector4(
+      Math.cos(angle) * k,
+      Math.sin(angle) * k,
+      Math.sqrt(9.8 * k) * SLOW,
+      next() * Math.PI * 2,
+    );
+  });
+}
+
+function waterMaterial(uniforms) {
+  return new ShaderMaterial({
+    uniforms,
+    vertexShader: `
+    void main() {
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }
+  `,
+    fragmentShader: `
+    ${COMMON}
+    uniform sampler2D uReflection;
+    uniform mat4 uInverse, uForward;
+    uniform vec2 uScreen;
+    uniform vec3 uDeep;
+    uniform float uPixel, uSilver;
+
+    ${SLOPES}
     // 碎银：一闪一闪的小光点。远近看着差不多大，所以按距离挑粗细
     float shimmer(vec2 p, float size) {
       float level = log2(size), a = floor(level), sum = 0.;
@@ -154,6 +163,7 @@ function waterMaterial(uniforms) {
 
       float spark = shimmer(p, 4. * sqrt(wide * deep));
       float silver = path(uMoonDir, ray, fine * 2. + ring, ahead, .021, .0024);
+      silver *= mix(1., .13, smoothstep(uSilver * .7, uSilver * 1.25, dist));
       c += uMoonlight * silver * (.10 + 1.15 * spark) * smoothstep(.0, .05, -ray.y);
       c += uMoonlight * .8 * max(dot(ring, -ahead), 0.); // 圈上朝着月亮的那一面亮一点，看得见它荡开
       float gold = path(uSunDir, ray, fine * 2. + ring, ahead, .010, .0016);

@@ -19,6 +19,12 @@ export const LAMPS = Array.from({length: 17}, (_, i) => (i - 8) * 17)
   .filter(x => Math.abs(Math.abs(x) - TOWER) > 9) // 桥塔那儿不立灯
   .flatMap(x => [-SIDE, SIDE].map(z => [x, DECK + 6.1, z]));
 
+// 铁链上的小灯，只有开场那座桥挂。从正中往两边一左一右轮着排，像钟摆越摆越开；一拍亮一盏，正好 24 盏
+export const BEADS = Array.from({length: 24}, (_, i) => {
+  const x = (i % 2 ? 1 : -1) * (3.4 + Math.floor(i / 2) * 6.8);
+  return [x, hang(x) + 2.3, SIDE];
+});
+
 // 返回一个函数：给一个 z，就在那儿架一座。模型只搭一次，几座桥共用
 export function bridgeMaker(shared) {
   const m = new Masonry();

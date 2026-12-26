@@ -10,7 +10,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from '../vendor/three.js';
-import {LAMPS, bridgeMaker} from './bridge.js';
+import {BEADS, LAMPS, bridgeMaker} from './bridge.js';
 import {random} from './crowd.js';
 import {COMMON} from './glsl.js';
 import {clamp, mix, smooth} from './track.js';
@@ -29,14 +29,15 @@ const HILLS = {
 };
 const PLAIN = [70, 56];
 
-// spans：[{city, from, to}]，z 从 from 往负方向到 to；bridges：每座桥的 z
-export function makeBanks(shared, spans, bridges) {
+// spans：[{city, from, to}]，z 从 from 往负方向到 to；bridges：每座桥的 z；
+// beat：给了就在铁链上也挂一串小灯，它的 value 是弹到第几拍，弹到哪盏哪盏亮
+export function makeBanks(shared, spans, bridges, beat = null) {
   const group = new Group();
   const [first, last] = [spans[0].from + 260, spans.at(-1).to - 1500]; // 两头多搭一截，免得看到尽头
   const cityAt = z => (spans.find(({to}) => z > to) ?? spans.at(-1)).city;
   group.add(new Mesh(hills(first, last, cityAt, bridges), inkMaterial(shared)));
   if (bridges.length) group.add(...bridges.map(bridgeMaker(shared)));
-  group.add(lights(shared, first, last, bridges));
+  group.add(lights(shared, first, last, bridges, beat));
   return group;
 }
 
@@ -148,34 +149,44 @@ function inkMaterial(shared) {
 // ---- 几点灯火 ----
 
 // 桥上一排，岸边零星几点，像江枫渔火。白天不亮
-function lights(shared, first, last, bridges) {
+function lights(shared, first, last, bridges, beat) {
   const next = random(415411);
   const lamps = [];
   for (const z of bridges) for (const [x, y, dz] of LAMPS) lamps.push(x, y, z + dz);
   for (const side of [-1, 1])
     for (let z = first; z > last; z -= 40 + next() * 130) lamps.push(side * (BANK - 2 - next() * 8), 1.8 + next() * 1.4, z); // prettier-ignore
+  const always = lamps.length / 3; // 前面这些一直亮着
+  if (beat) for (const z of bridges) for (const [x, y, dz] of BEADS) lamps.push(x, y, z + dz);
+  const turns = Array.from({length: lamps.length / 3}, (_, i) =>
+    i < always ? -1 : (i - always) % BEADS.length,
+  );
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(lamps), 3));
-  const points = new Points(g, lightMaterial(shared));
+  g.setAttribute('aTurn', new BufferAttribute(new Float32Array(turns), 1));
+  const points = new Points(g, lightMaterial(shared, beat));
   points.frustumCulled = false;
   return points;
 }
 
-function lightMaterial(shared) {
+function lightMaterial(shared, beat) {
   return new ShaderMaterial({
-    uniforms: {...shared},
+    uniforms: {...shared, uBeat: beat ?? {value: 0}},
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
     vertexShader: `
-    uniform float uScale;
+    attribute float aTurn; // 第几拍亮，-1 是一直亮着
+    uniform float uScale, uBeat;
     varying float vFade, vSeed;
     void main() {
       vec4 p = modelViewMatrix * vec4(position, 1.);
       vFade = exp(-length(p.xyz) * .0016);
+      bool bead = aTurn >= 0.;
+      float lit = uBeat - aTurn; // 亮了几拍了
+      if (bead) vFade *= step(0., lit) * (1.25 + 1.6 * exp(-max(lit, 0.) * .8)); // 点着时闪一下，再淡下来，不抢镜
       vSeed = fract(position.z * .137 + position.x * .31);
       gl_Position = projectionMatrix * p;
-      gl_PointSize = clamp(uScale * 3. / -p.z, 1.6, 60.);
+      gl_PointSize = clamp(uScale * (bead ? 2.9 : 3.) / -p.z, 1.6, 60.);
     }
   `,
     fragmentShader: `

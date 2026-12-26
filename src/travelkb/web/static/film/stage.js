@@ -187,7 +187,8 @@ export function makeStage(canvas) {
   // 太阳照真实高度走；月亮是布景，天黑了就升起来，不按真的月相算
   function setSky(altitude, heading, clock) {
     paletteAt(altitude, look);
-    sky.material.uniforms.uDim.value = 1;
+    sky.material.uniforms.uDim.value = sky.material.uniforms.uTwin.value = 1;
+    water.silver.value = 1e6; // 水上的月光默认整条都在
     for (const name of ['sun', 'zenith', 'mid', 'horizon', 'glow', 'ambient', 'fog'])
       shared[`u${name[0].toUpperCase()}${name.slice(1)}`].value.copy(look[name]);
     shared.uNight.value = look.night;

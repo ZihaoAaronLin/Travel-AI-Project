@@ -14,6 +14,7 @@ export function makeSky(shared) {
       uClock: {value: 0},
       uCover: {value: 0.5},
       uDim: {value: 1}, // 整片天再调暗多少
+      uTwin: {value: 1}, // 水里那轮月亮多亮
     },
     vertexShader: `
     varying vec3 vDir;
@@ -27,7 +28,7 @@ export function makeSky(shared) {
     ${COMMON}
     varying vec3 vDir;
     uniform vec3 uCloudLit, uCloudDark;
-    uniform float uClock, uCover, uDim;
+    uniform float uClock, uCover, uDim, uTwin, uMirror;
     float density(vec2 p) {
       return smoothstep(1. - uCover, 1.12 - uCover * .35, fbm(p) + .32 * fbm(p * 3.1 + 7.) - .1);
     }
@@ -42,7 +43,7 @@ export function makeSky(shared) {
     }
     // 一轮满月。月面上深色的是月海，位置照着真的月亮摆：xy 在哪，zw 横竖各多大
     vec3 moon(vec3 c, vec3 d) {
-      float glow = dot(uMoonlight, vec3(.333));
+      float glow = dot(uMoonlight, vec3(.333)) * mix(1., uTwin, uMirror);
       if (glow < .001 || dot(d, uMoonDir) < .5) return c;
       vec3 X = normalize(cross(uMoonDir, vec3(0., 1., 0.))), Y = cross(X, uMoonDir);
       vec2 m = vec2(dot(d, X), dot(d, Y)) / .034;

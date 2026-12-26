@@ -52,7 +52,9 @@ body[data-scene=landing] #desk #status.bad{color:var(--alarm);font-weight:400}
 #hud{position:fixed;inset:0;z-index:1;pointer-events:none}
 #hud :is(button,a,.track){pointer-events:auto}
 /* 上下各压一层暗，字才看得清 */
-body:not([data-scene=board]) #hud::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(2,4,9,.46),transparent 24%),linear-gradient(transparent 46%,rgba(2,4,9,.72))}
+body:not([data-scene=board]) #hud::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(2,4,9,.46),transparent 24%)}
+body:not([data-scene=board]) #hud::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 46%,rgba(2,4,9,.72));transition:opacity .8s}
+body[data-scene=landing] #hud::after{opacity:.25} /* 开场底下只有两行小字，别把脚边的星河压暗 */
 
 #corner{position:absolute;left:var(--edge);top:clamp(22px,4.4vh,48px)}
 #clock{font:200 50px/1.1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.03em;font-variant-numeric:tabular-nums;animation:arrive .8s ease-out backwards}
@@ -72,7 +74,7 @@ body[data-scene=film] #sign{width:min(760px,calc(100vw - 48px))} /* 片子里左
 #sign .line b::before{content:"";display:inline-block;width:6px;height:6px;margin-right:10px;border-radius:50%;background:currentColor;vertical-align:.16em}
 #sign[data-state=BLOCKER] .line b{color:var(--alarm)}
 #sign:is([data-state=OK],[data-state=WARNING]) .line b{color:var(--gold)}
-#sign h3{margin:14px 0 12px;font:400 40px/1.35 var(--serif);letter-spacing:.04em;text-wrap:balance}
+#sign h3{margin:14px 0 12px;font:400 40px/1.35 var(--serif);letter-spacing:.04em;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
 #sign>*{animation:appear .9s .15s ease-out backwards}
 #sign>h3{animation-duration:1.2s}
 #sign>.after{animation-delay:.3s}

@@ -9,9 +9,9 @@ import {makeLantern} from './fx.js';
 import {GOLD, makeGate} from './gate.js';
 import {makeGlyphs} from './glyphs.js';
 import {makeCoda} from './coda.js';
-import {makeFleet} from './fleet.js';
+import {makeGalaxy} from './galaxy.js';
 import {makeNotes} from './notes.js';
-import {BEAT, CODA, FIRST, MELODY, STRIKES} from './score.js';
+import {BEAT, CODA, FIRST, LIGHTS, MELODY, STRIKES} from './score.js';
 import {bump, clamp, easeOut, mix, ramp, smooth} from './track.js';
 
 const HERO = {x: -21, y: 5.8, z: -6, turn: 0.24}; // 那座钟立在哪、朝哪偏一点
@@ -30,11 +30,12 @@ export function makeLanding(stage) {
   const lantern = makeLantern(shared);
   const notes = makeNotes(shared);
   const coda = makeCoda(shared);
-  const fleet = makeFleet(shared);
+  const galaxy = makeGalaxy(stage);
   hero.group.position.set(HERO.x, HERO.y, HERO.z);
   hero.group.rotation.y = HERO.turn;
-  const banks = makeBanks(shared, [{city: 'Budapest', from: 330, to: -700}], [BRIDGE]);
-  root.add(banks, hero.group, glyphs.mesh, lantern.mesh, notes.group, coda.group, fleet.group);
+  const beat = {value: -1}; // 第二遍弹到第几拍：桥上的小灯照着它一盏一盏亮
+  const banks = makeBanks(shared, [{city: 'Budapest', from: 330, to: -700}], [BRIDGE], beat);
+  root.add(banks, hero.group, glyphs.mesh, lantern.mesh, notes.group, coda.group, galaxy.group);
   root.visible = false;
   scene.add(root);
 
@@ -65,7 +66,7 @@ export function makeLanding(stage) {
     floatLantern(now);
     unroll(now, room);
     crown(now, room);
-    lightFleet(now, room);
+    pour(now, room);
     gatherSilver(now);
     flyLetters(now, busy !== null);
     aim(now, pointer);
@@ -117,10 +118,17 @@ export function makeLanding(stage) {
     uLanternCol.value.setRGB(0.6, 0.4, 0.2).multiplyScalar(pull > 0 ? pull : power);
   }
 
-  // 江上那一串河灯：右边不碰着表单。字被吸进钟心时一起隐去
-  function lightFleet({t, pull, side, moon}, room) {
+  // 洒在江面上的星河，和桥上一拍亮一盏的小灯。星河在字被吸进钟心时一起隐去
+  function pour({t, wait, pull, side, moon}, room) {
     const spot = (at, away) => ({x: side + Math.tan(angleAt(at, side)) * away, z: EYE.z - away});
-    fleet.show(t, {moon, edge: room - 0.05, dim: smooth(ramp(pull, 0, 0.5)), spot});
+    beat.value = (t - LIGHTS[0]) / BEAT;
+    galaxy.show(t, {
+      moon,
+      edge: room - 0.05,
+      spot,
+      foot: HERO,
+      power: (1 - 0.4 * wait) * (1 - smooth(ramp(pull, 0, 0.6))),
+    });
   }
 
   // 谱子铺在表单左边那块空地里：右边不碰着字，远处那一头正对着月亮
@@ -183,7 +191,6 @@ export function makeLanding(stage) {
     });
     for (const at of [STRIKES.at(-1) + 0.1, CODA.halo])
       if (crossed(at)) water.drop(HERO.x, HERO.z, 3.4, 0.14);
-    for (const {at, away, mesh} of fleet.boats) if (away < 90 && crossed(at + 0.1)) water.drop(mesh.position.x, mesh.position.z, 0.7, 0.05); // prettier-ignore
     const beat = Math.floor(t / 1.9) * 1.9;
     if (beat > 7 && crossed(beat)) water.drop(lantern.mesh.position.x, lantern.mesh.position.z, 0.7, 0.02);
     if (nth > 1 && crossed(nth * FISH)) {
