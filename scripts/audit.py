@@ -36,7 +36,9 @@ MODEL_STEPS = {"extract": "抄完了", "improve": "交了一张改动单"}  # �
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="核验一份现成的行程")
     parser.add_argument("file", nargs="?", type=Path, help="行程文件；不给就读标准输入")
-    parser.add_argument("--start", type=dt.date.fromisoformat, help="第 1 天改从哪天开始，YYYY-MM-DD")
+    parser.add_argument(
+        "--start", type=dt.date.fromisoformat, help="第 1 天改从哪天开始，YYYY-MM-DD"
+    )
     parser.add_argument("--model", help="用哪个模型抄表格；不给就用 claude 的默认模型")
     args = parser.parse_args(argv)
 
