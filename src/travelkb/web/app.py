@@ -36,7 +36,7 @@ PAGE = Path(__file__).with_name("index.html")
 STATIC = Path(__file__).with_name("static")
 # 页面不许从外面加载任何东西，也不许往外发：行程只留在本机
 CSP = (
-    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; "
+    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 

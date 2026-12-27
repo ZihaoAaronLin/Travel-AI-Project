@@ -13,3 +13,11 @@ export function el(tag, props = {}, ...kids) {
   node.append(...kids.flat().filter(kid => kid != null && kid !== false));
   return node;
 }
+
+// 画线用的 SVG 元素得带上它的名字空间，从页面上现成的那个身上拿
+export function svg(tag, props, ...kids) {
+  const node = document.createElementNS($('drawing').namespaceURI, tag);
+  for (const [name, value] of Object.entries(props)) node.setAttribute(name, value);
+  node.append(...kids);
+  return node;
+}

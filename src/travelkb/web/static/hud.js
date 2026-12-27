@@ -1,10 +1,10 @@
 // 画面上的字：左上角几点，左下角这一站的结论，底下一条细细的进度线，同名时的选项。
 // 内容全部来自后台给的报告，这里不下任何结论，只决定什么时候亮出来。
 import {$, el} from './dom.js';
-import {LABEL, WEEK, seconds, shortDate, summary, verdictOnFix} from './words.js';
+import {alias, button, dayLine, source, stay} from './lines.js';
+import {LABEL, seconds, summary, verdictOnFix} from './words.js';
 
 const two = n => String(Math.floor(n)).padStart(2, '0');
-const button = (label, act, main = false) => el('button', {class: main ? 'main' : null, onclick: act}, label);
 
 // 模型和代码各做了几次、一共多少毫秒
 function effort(steps) {
@@ -47,8 +47,6 @@ export function makeHud(acts) {
     write('when', text);
     write('daynote', note ?? '');
   };
-  const dayLine = ({day, date, weekday}) =>
-    date ? `第 ${day} 天　${shortDate(date)}　${WEEK[weekday]}` : `第 ${day} 天　日期不明`;
   const setDay = stop => setWhen(dayLine(stop), stop.dayNote);
   function waited(ms) {
     setClock(`${two(ms / 60000)}:${two((ms / 1000) % 60)}`);
@@ -61,7 +59,7 @@ export function makeHud(acts) {
     const leave = scene === 'film' || scene === 'hall' || scene === 'works';
     const list = [
       button(loud ? '关声音' : scene === 'landing' ? '听李斯特的《钟》' : '开声音', acts.sound),
-      scene !== 'reading' && button('时刻表', acts.board),
+      scene === 'board' ? button('回到画面', acts.show) : scene !== 'reading' && button('时刻表', acts.board),
       leave && button('换一份行程', acts.home),
     ].filter(Boolean);
     list.slice(1).forEach(node => (node.disabled = busy)); // 等模型的时候别走开，声音照样能开关
@@ -74,28 +72,16 @@ export function makeHud(acts) {
   function sign(...parts) {
     const board = $('sign');
     board.querySelector('.old')?.remove();
-    const old = el('div', {class: 'old'}, ...(board.className ? board.childNodes : []));
-    board.className = 'on';
+    const old = el('div', {class: 'old'}, ...(board.classList.contains('on') ? board.childNodes : []));
+    board.className = 'sign on';
     delete board.dataset.state;
     board.replaceChildren(...parts.flat().filter(Boolean), old);
     setTimeout(() => old.remove(), 260);
   }
   function clearSign() {
     shown = null;
-    $('sign').className = '';
+    $('sign').className = 'sign';
   }
-
-  const stay = ({arrive, leave}) => (!arrive ? '行程没写几点' : leave ? `${arrive} 到 ${leave}` : arrive);
-  function source({source_url: url, verified_at: at}) {
-    if (!url) return null;
-    return el(
-      'p',
-      {class: 'from'},
-      el('a', {href: url, target: '_blank', rel: 'noreferrer'}, '官网'),
-      `　${at} 核验`,
-    );
-  }
-  const alias = ({place, name}) => place && place !== name && el('span', {}, `按「${place}」核验`);
 
   // 先只写名字，结论等镜头里判完再亮出来
   function stopSign(stop, extra = [], buttons = null) {
@@ -213,7 +199,7 @@ export function makeHud(acts) {
     const hour = ((shot.hour % 24) + 24) % 24;
     setClock(untimed ? '--:--' : `${two(hour)}:${two((hour % 1) * 60)}`);
     if (!beat) return;
-    if (t > beat.to + 0.5 || t < beat.from) return $('sign').className && clearSign(); // 在路上：什么字都不留
+    if (t > beat.to + 0.5 || t < beat.from) return $('sign').classList.contains('on') && clearSign(); // 在路上：什么字都不留
     if (shown !== beat.stop.key) stopSign(beat.stop);
     if (!judged && t >= beat.verdict) judge(beat.stop);
   }

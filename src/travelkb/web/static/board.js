@@ -1,6 +1,8 @@
-// 时刻表：黄底黑字的核验报告。这里只管画，点了什么交给 acts 里的函数去办。
+// 报告。所有东西都对着一条中轴线排成两排：左边是什么时候、谁、原来怎样，右边是哪里、做什么、改成怎样。
+// 这里只管画，点了什么交给 acts 里的函数去办。
 import {$, el} from './dom.js';
-import {LABEL, WEEK, seconds, shortDate, verdictOnFix} from './words.js';
+import {source} from './lines.js';
+import {LABEL, WEEK, roman, seconds, shortDate, span, verdictOnFix} from './words.js';
 
 // audit：后台给的这一份核验；view：before 原来的，after 改过的
 export function drawBoard(audit, view, acts) {
@@ -9,8 +11,7 @@ export function drawBoard(audit, view, acts) {
   const report = after ? improved.report : audit.report;
   $('board').replaceChildren(
     ...[
-      head(report, after ? improved.markdown : audit.markdown, acts.back),
-      improved && tabs(view, acts.view),
+      head(report, after ? improved.markdown : audit.markdown, acts.back, improved && tabs(view, acts.view)),
       counts(report),
       after
         ? outcome(improved)
@@ -25,7 +26,7 @@ export function drawBoard(audit, view, acts) {
   );
 }
 
-// 左边贴的行程：把认出来的地名标上颜色
+// 贴的行程：把认出来的地名标上颜色
 export function markText(text, stops) {
   const parts = [];
   let from = 0;
@@ -41,26 +42,44 @@ export function markText(text, stops) {
   $('marked').replaceChildren(...parts, text.slice(from));
 }
 
-function head(report, markdown, back) {
-  const dates = report.days
-    .map(day => day.date)
-    .filter(Boolean)
-    .map(shortDate);
-  const title = !dates.length
-    ? '日期不明'
-    : dates[0] === dates.at(-1)
-      ? dates[0]
-      : `${dates[0]}到 ${dates.at(-1)}`;
+// 走到跟前，两排字才从两边滑过来，对齐在轴上。和柱廊是一个道理：站对了地方，散着的东西才排成两排
+export function gather(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const seen = new IntersectionObserver(
+    list => {
+      for (const {target, isIntersecting} of list)
+        if (isIntersecting) {
+          target.classList.remove('apart');
+          seen.unobserve(target);
+        }
+    },
+    {rootMargin: '0px 0px -8% 0px'},
+  );
+  root.querySelectorAll('.pair').forEach((pair, i) => {
+    pair.style.setProperty('--off', `${-26 - ((i * 37) % 60)}px`); // 每一行错开得不一样多
+    pair.classList.add('apart');
+    seen.observe(pair);
+  });
+}
+
+// 对着中轴的一行
+const pair = (props, left, right) =>
+  el('li', {...props, class: ['pair', props.class].filter(Boolean).join(' ')}, left, right);
+
+function head(report, markdown, back, switches) {
+  const dates = report.days.map(d => d.date).filter(Boolean);
   return el(
     'div',
     {class: 'head'},
-    el('h2', {tabIndex: -1}, title),
+    dates.length > 0 && el('p', {class: 'roman', 'aria-hidden': 'true'}, roman(Number(dates[0].slice(0, 4)))),
+    el('h2', {tabIndex: -1}, span(dates)),
     el(
       'div',
       {class: 'row'},
-      el('button', {onclick: event => copy(event.target, markdown)}, '复制报告'),
-      back && el('button', {onclick: back}, '回到画面'),
+      el('button', {class: 'quiet', onclick: event => copy(event.target, markdown)}, '复制报告'),
+      back && el('button', {class: 'quiet', onclick: back}, '回到画面'),
     ),
+    switches,
   );
 }
 
@@ -81,57 +100,45 @@ function tabs(view, switchTo) {
 }
 
 function counts(report) {
+  const some = Object.entries(report.counts).filter(([, n]) => n);
   return el(
     'ul',
     {class: 'counts'},
-    Object.entries(report.counts)
-      .filter(([, n]) => n)
-      .map(([state, n]) => el('li', {'data-state': state}, el('b', {}, String(n)), LABEL[state])),
+    some.map(([state, n]) => el('li', {'data-state': state}, el('b', {}, String(n)), LABEL[state])),
   );
 }
 
 function offer(n, improve) {
+  const words = `有 ${n} 处必须改。模型可以试着挪时间、换天，或者换成开着的景点。改完由代码重新核，一站都不会删。`;
   return el(
     'div',
     {class: 'act'},
-    el(
-      'p',
-      {},
-      `有 ${n} 处必须改。模型可以试着挪时间、换天，或者换成开着的景点。改完由代码重新核，一站都不会删。`,
-    ),
+    el('p', {}, words),
     el('button', {class: 'main', onclick: improve}, '让模型试着改'),
   );
 }
 
 function outcome(improved) {
+  const {changes} = improved;
+  const row = change =>
+    pair({}, el('s', {}, change.before), [
+      el('div', {}, change.after, el('p', {}, `模型写的理由：${change.reason}`)),
+    ]);
   return [
     el('p', {class: 'act'}, verdictOnFix(improved)),
-    improved.changes.length > 0 &&
-      el(
-        'ol',
-        {class: 'changes'},
-        improved.changes.map(change =>
-          el(
-            'li',
-            {},
-            el('div', {}, el('s', {}, change.before)),
-            el('div', {}, change.after),
-            el('p', {}, `模型写的理由：${change.reason}`),
-          ),
-        ),
-      ),
+    changes.length > 0 && el('ol', {class: 'axis changes'}, changes.map(row)),
   ];
 }
 
 function day(d, choose) {
   return el(
     'section',
-    {class: 'day'},
+    {class: 'axis day'},
     el(
       'h3',
       {},
-      `第 ${d.day} 天`,
-      el('span', {}, d.date ? `${shortDate(d.date)} ${WEEK[d.weekday]}` : '日期不明'),
+      el('span', {class: 'roman', 'aria-hidden': 'true'}, roman(d.day)),
+      `第 ${d.day} 天　${d.date ? `${shortDate(d.date)}　${WEEK[d.weekday]}` : '日期不明'}`,
     ),
     d.note && el('p', {class: 'daynote'}, d.note),
     d.stops.length
@@ -145,55 +152,46 @@ function day(d, choose) {
 }
 
 function stop(s, choose) {
-  return el(
-    'li',
-    {class: 'stop', 'data-state': s.state},
-    el(
-      'div',
-      {class: 'time'},
-      s.arrive ? el('b', {}, s.arrive) : el('small', {}, '没写几点'),
-      s.leave && el('small', {}, `到 ${s.leave}`),
-    ),
-    el(
-      'div',
-      {class: 'what'},
-      el('h4', {}, s.name, s.place && s.place !== s.name && el('small', {}, ` 按「${s.place}」核验`)),
-      el(
-        'ul',
-        {},
-        s.notes.map(note => el('li', {}, note)),
-      ),
-      s.options.length > 0 &&
-        el(
-          'div',
-          {class: 'options'},
-          s.options.map(option => el('button', {onclick: () => choose(s.key, option.poi_id)}, option.name)),
-        ),
-      s.source_url &&
-        el(
-          'p',
-          {class: 'from'},
-          el('a', {href: s.source_url, target: '_blank', rel: 'noreferrer'}, '官网'),
-          `，${s.verified_at} 核验`,
-        ),
-    ),
+  const when = s.arrive
+    ? el('b', {}, s.arrive, s.leave && el('small', {}, `到 ${s.leave}`))
+    : el('span', {class: 'none'}, '没写几点');
+  const left = el(
+    'div',
+    {class: 'time'},
+    when,
     el('span', {class: 'tag', 'data-state': s.state}, LABEL[s.state]),
   );
+  const right = el(
+    'div',
+    {},
+    el('h4', {}, s.name, s.place && s.place !== s.name && el('small', {}, `按「${s.place}」核验`)),
+    el(
+      'ul',
+      {},
+      s.notes.map(note => el('li', {}, note)),
+    ),
+    s.options.length > 0 &&
+      el(
+        'div',
+        {class: 'options'},
+        s.options.map(option => el('button', {onclick: () => choose(s.key, option.poi_id)}, option.name)),
+      ),
+    source(s),
+  );
+  return pair({class: 'stop', 'data-state': s.state}, left, right);
 }
 
 function extra(title, items) {
-  return (
-    items.length > 0 &&
+  if (!items.length) return null;
+  return el(
+    'section',
+    {class: 'list'},
+    el('h3', {}, title),
     el(
-      'section',
-      {class: 'extra'},
-      el('h3', {}, title),
-      el(
-        'ul',
-        {},
-        items.map(item => el('li', {}, item)),
-      ),
-    )
+      'ul',
+      {},
+      items.map(item => el('li', {}, item)),
+    ),
   );
 }
 
@@ -210,22 +208,16 @@ function merged(warnings) {
 
 function steps(list) {
   const model = list.filter(step => step.by === 'model');
+  const row = ({by, what, ms}) =>
+    pair(
+      {'data-by': by},
+      el('b', {}, by === 'model' ? '模型' : '代码'),
+      el('span', {}, what, el('small', {}, seconds(ms))),
+    );
   return el(
     'details',
     {},
     el('summary', {}, `它是怎么核的：模型 ${model.length} 次，代码 ${list.length - model.length} 次`),
-    el(
-      'ol',
-      {class: 'steps'},
-      list.map(step =>
-        el(
-          'li',
-          {'data-by': step.by},
-          el('b', {}, step.by === 'model' ? '模型' : '代码'),
-          el('span', {}, step.what),
-          el('span', {}, seconds(step.ms)),
-        ),
-      ),
-    ),
+    el('ol', {class: 'axis steps'}, list.map(row)),
   );
 }

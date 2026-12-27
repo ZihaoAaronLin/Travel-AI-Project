@@ -1,7 +1,8 @@
-// 总调度：和后台说话，决定现在是哪一幕。画面交给 film/player.js，字交给 hud.js，时刻表交给 board.js。
+// 总调度：和后台说话，决定现在是哪一幕。画面交给 film/player.js，画面上的字交给 hud.js；
+// 时刻表那一页，第一屏的柱廊交给 vista.js，往下的报告交给 board.js。
 // 所有结论都来自后台；这个文件里没有任何一处判断景点开不开。
 import {longDate, makeAlmanac, moonIcon} from './almanac.js';
-import {drawBoard, markText} from './board.js';
+import {drawBoard, gather, markText} from './board.js';
 import {setUpControls} from './controls.js';
 import {dateIn, todayIso} from './dates.js';
 import {ask, editing, say, setUpDesk, textArea} from './desk.js';
@@ -9,19 +10,21 @@ import {$} from './dom.js';
 import {makePlayer} from './film/player.js';
 import {makeHud} from './hud.js';
 import {moonOn} from './moon.js';
+import {makeVista} from './vista.js';
 
 let audit = null; // 后台给的这一份核验
 let view = 'before'; // before：原来的；after：改过的
 let busy = false; // 正在等后台
-let player = null; // 没有就是这台机器画不了三维，只用时刻表
+let player = null; // 没有就是这台机器画不了三维
+let still = false; // 时刻表那一页的柱廊不用三维，画成平面图
 let hud = null;
 let playing = null; // 放映机里装的是哪一份报告
-let trouble = null; // 上一次改行程出了什么错，写在作品集的总结里
+let trouble = null; // 上一次改行程出了什么错，写在总结里
 let notice = ''; // 画面放不动时要说的那句话，等手上的事做完再说
 let loud = false;
 let firstDay = null; // 自己选的第 1 天。没选就是 null，照行程里写的
 
-const intro = [...$('board').childNodes]; // 还没核验时，右边那段说明
+const intro = [...$('board').childNodes]; // 还没核验时，报告那儿放的说明
 const scene = () => document.body.dataset.scene;
 const report = () => (view === 'after' ? audit.improved.report : audit.report);
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -31,6 +34,7 @@ async function call(path, body, doing) {
   try {
     return await ask(path, body, doing, ms => {
       if (scene() === 'reading' || scene() === 'works') hud.waited(ms);
+      if (scene() === 'board' && ms > 400) vista.wait(doing, ms);
     });
   } finally {
     setBusy(false);
@@ -109,7 +113,8 @@ async function improve() {
   await arrived; // 模型答得再快，也等镜头进了钟楼再往下演
   if (!answer) {
     trouble = $('status').textContent;
-    return filming && scene() !== 'board' && player.gallery();
+    if (scene() === 'board') return showBoard(false);
+    return filming && player.gallery();
   }
   audit = answer;
   view = 'after';
@@ -146,14 +151,11 @@ const almanac = makeAlmanac({
 function openAlmanac() {
   if (busy || almanac.isOpen()) return;
   const now = firstDay ?? dateIn($('text').value, todayIso()) ?? todayIso(); // 先翻到选过的，或者行程里写的那天
+  const drawn = scene() === 'board';
   document.body.dataset.picking = '';
-  if (scene() === 'board') {
-    $('textlabel').textContent = '第 1 天是哪天';
-    return almanac.open({as: 'page', host: $('page'), now, picked: firstDay});
-  }
-  $('desk').inert = $('hud').inert = true;
-  almanac.open({as: 'sky', host: document.body, now, picked: firstDay});
-  player.lookUp(almanac.moonRadius() / innerHeight);
+  document.querySelector('main').inert = $('hud').inert = true;
+  almanac.open({now, picked: firstDay, drawn});
+  if (!drawn) player.lookUp(almanac.moonRadius() / innerHeight);
 }
 
 function closeAlmanac() {
@@ -161,8 +163,7 @@ function closeAlmanac() {
   almanac.close();
   player?.lookUp(null);
   delete document.body.dataset.picking;
-  $('desk').inert = $('hud').inert = false;
-  $('textlabel').textContent = '行程';
+  document.querySelector('main').inert = $('hud').inert = false;
   $('start').focus({preventScroll: true});
 }
 
@@ -177,10 +178,15 @@ function showFirstDay() {
 
 function go(next) {
   if (next !== scene()) closeAlmanac(); // 正翻着月历就换幕（比如画面放不动了），先收起来
+  if (next !== 'board') scrollTo(0, 0);
   document.body.dataset.scene = next;
-  player?.run(next !== 'board');
+  rest();
   hud?.tools(next, loud, busy);
 }
+
+// 平面的柱廊不用画三维；滚下去看报告的时候，柱廊在屏幕外面，也不用画
+const rest = () => player?.run(scene() !== 'board' || (!still && scrollY < innerHeight));
+addEventListener('scroll', rest, {passive: true});
 
 // 放片子。text：原文，给了就先演「字被吸进钟里」
 function roll(text = null) {
@@ -189,30 +195,51 @@ function roll(text = null) {
   else player.screen(report(), audit.skies, {text});
 }
 
+// 时刻表那一页。jump：是刚翻到这一页，还是原地换一份
 function showBoard(jump = true) {
+  const before = audit && view === 'after' ? audit.report : null;
+  if (still || !player) return layOut(jump);
+  player.square(audit && report(), before, () => layOut(jump)); // 画面先换成柱廊，天黑的那一刻再换字
+}
+
+function layOut(jump) {
   go('board');
+  document.body.toggleAttribute('data-flat', still || !player);
+  document.body.toggleAttribute('data-done', audit !== null);
   if (notice && !busy) say(notice, true);
   if (!busy) notice = '';
   editing(audit === null);
-  if (!audit) return $('board').replaceChildren(...intro);
+  $('vista').hidden = (still || !player) && !audit; // 一站都没有的平面图没什么可看
+  if (jump) vista.home();
+  vista.draw(audit, view, {trouble, still: still || !player});
+  const main = document.querySelector('main');
+  if (jump) scrollTo({top: 0, behavior: 'instant'});
+  if (!audit) {
+    main.insertBefore($('desk'), $('board')); // 还没核验，先贴行程；核验过了，原文放到最后
+    $('board').replaceChildren(...intro);
+    return gather($('board'));
+  }
+  main.append($('desk'));
   markText($('text').value, audit.report.days.flatMap(day => day.stops)); // prettier-ignore
-  const switchTo = which => {
-    view = which;
-    showBoard(false);
-  };
   drawBoard(audit, view, {choose, improve, back: player && toShow, view: switchTo});
-  if (!jump) return;
-  const title = $('board').querySelector('h2');
-  title.focus({preventScroll: true});
-  title.scrollIntoView({block: 'nearest'});
+  if (jump) gather($('board'));
+}
+
+function switchTo(which) {
+  view = which;
+  showBoard(false);
 }
 
 function toShow() {
-  if (!audit) return go('landing');
-  const {mode, next} = player.state;
-  if (playing === report()) return go(mode === 'landing' && next ? 'reading' : mode); // 开场还没演完，接着演
-  go('film'); // 在时刻表里换过一份，重新放
-  roll();
+  if (audit && playing !== report()) {
+    go('film'); // 在时刻表里换过一份，重新放
+    return roll();
+  }
+  player.leave(() => {
+    const {mode, back, next} = player.state;
+    const to = mode === 'piazza' ? back : mode;
+    go(to === 'landing' && next ? 'reading' : to); // 开场还没演完，接着演
+  });
 }
 
 function home() {
@@ -245,6 +272,13 @@ function roomLeft() {
   return share > 0.3 ? share : 1;
 }
 
+const vista = makeVista({
+  ...{choose, improve},
+  face: i => player?.visit.face(i),
+  hurry: () => player?.visit.hurry(),
+  other: () => switchTo(view === 'after' ? 'before' : 'after'),
+});
+
 function makeShow() {
   let card = () => {}; // 作品集转到第几张时，换站牌
   let step = () => {}; // 钟楼里演到哪一步时，换站牌
@@ -252,6 +286,7 @@ function makeShow() {
   hud = makeHud({
     ...{home, choose, improve},
     board: () => showBoard(),
+    show: () => toShow(),
     sound() {
       loud = !loud;
       player.setSound(loud);
@@ -287,6 +322,7 @@ function makeShow() {
     watch: event => step(event),
     tooSlow: () => fallBack('这台电脑放画面太吃力，先用时刻表。想看还可以点「回到画面」'),
     moon: ({x, y}) => almanac.place(x * innerWidth, y * innerHeight),
+    bays: (places, near) => vista.place(places, near),
     lost: () => fallBack('显卡停了一下，先用时刻表。刷新页面可以回到画面'),
   });
   const tick = () => {
@@ -306,6 +342,7 @@ function fallBack(message) {
   if (complained) return;
   complained = true;
   notice = message;
+  still = true;
   showBoard();
 }
 
@@ -318,11 +355,14 @@ $('unset').addEventListener('click', () => {
 showFirstDay();
 try {
   makeShow();
-  setUpControls(player, scene, () => busy);
-  // 系统里开了「减少动态效果」的人，先看时刻表，想看画面自己点
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) showBoard();
+  // 系统里开了「减少动态效果」的人，先看平面的，想看画面自己点
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    still = true;
+    showBoard();
+  }
 } catch (error) {
-  console.warn('画不了三维，只用时刻表：', error);
+  console.warn('画不了三维，柱廊画成平面图：', error);
   player = null;
   showBoard();
 }
+setUpControls(player, vista, scene, () => busy);

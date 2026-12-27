@@ -191,6 +191,7 @@ export function makeStage(canvas) {
     paletteAt(altitude, look);
     sky.material.uniforms.uDim.value = sky.material.uniforms.uTwin.value = 1;
     water.silver.value = 1e6; // 水上的月光默认整条都在
+    water.near.value = 0;
     shared.uPhase.value = 0.5;
     shared.uGaze.value = 0;
     for (const name of ['sun', 'zenith', 'mid', 'horizon', 'glow', 'ambient', 'fog'])

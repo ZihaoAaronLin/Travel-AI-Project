@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>行程核验</title>
-<link rel="stylesheet" href="/static/board.css">
 <link rel="stylesheet" href="/static/show.css">
+<link rel="stylesheet" href="/static/board.css">
 <link rel="stylesheet" href="/static/almanac.css">
 <script type="module" src="/static/page.js"></script>
 </head>
@@ -13,13 +13,19 @@
 <div id="stage" aria-hidden="true"><canvas id="screen"></canvas><div id="curtain"></div></div>
 
 <main>
+  <section id="vista" aria-label="柱廊：每一站占一个柱间">
+    <svg id="drawing" aria-hidden="true"></svg>
+    <div id="bays"></div>
+    <section id="epigraph" class="sign" aria-live="polite"></section>
+    <button id="toward" type="button">逐站的报告</button>
+  </section>
+
   <section id="desk" aria-label="行程">
     <h1>行程核验</h1>
     <p>贴一份现成的行程，看哪天闭馆、哪站到晚了、哪个名字有歧义。</p>
     <label for="text" id="textlabel">行程</label>
     <textarea id="text" placeholder="把行程贴在这里，什么格式都行" spellcheck="false"></textarea>
     <div id="marked" tabindex="0" hidden></div>
-    <div id="page"></div>
     <div class="row" id="startrow">
       <span id="startlabel">第 1 天</span>
       <button id="start" type="button" aria-haspopup="dialog" aria-labelledby="startlabel start">照行程里写的</button>
@@ -38,30 +44,32 @@
   </section>
 
   <section id="board" aria-label="核验结果">
-    <h2>谁做什么</h2>
-    <ol class="how">
-      <li><b>模型</b><span>把行程抄成表格。它手里没有工具，只能照抄，抄错的地名会被拦下来。</span></li>
-      <li><b>代码</b><span>认地名、算日期、核开放时间。每个结论都带官网链接，查不到就说查不到。</span></li>
-      <li><b>你</b><span>同名的地方选一处，改不掉的问题拿主意。</span></li>
-    </ol>
-    <h2>报告里的标记</h2>
-    <ul class="legend">
-      <li><span class="tag" data-state="BLOCKER">必须改</span><span>当天闭馆、到的时候已经进不去，或者两站时间撞了</span></li>
-      <li><span class="tag" data-state="WARNING">提醒</span><span>到早了要等、待到关门之后，或者两站挨得太紧</span></li>
-      <li><span class="tag" data-state="AMBIGUOUS">要你选</span><span>同一个名字有好几处</span></li>
-      <li><span class="tag" data-state="UNKNOWN">无法核验</span><span>官网没写，或者核对过的数据已经过期</span></li>
-      <li><span class="tag" data-state="NOT_FOUND">未收录</span><span>知识库里没有这个地方</span></li>
-    </ul>
+    <section class="list">
+      <h2>谁做什么</h2>
+      <ol class="axis">
+        <li class="pair"><b>模型</b><span>把行程抄成表格。它手里没有工具，只能照抄，抄错的地名会被拦下来。</span></li>
+        <li class="pair"><b>代码</b><span>认地名、算日期、核开放时间。每个结论都带官网链接，查不到就说查不到。</span></li>
+        <li class="pair"><b>你</b><span>同名的地方选一处，改不掉的问题拿主意。</span></li>
+      </ol>
+    </section>
+    <section class="list">
+      <h2>报告里的标记</h2>
+      <ul class="axis">
+        <li class="pair"><span class="tag" data-state="BLOCKER">必须改</span><span>当天闭馆、到的时候已经进不去，或者两站时间撞了</span></li>
+        <li class="pair"><span class="tag" data-state="WARNING">提醒</span><span>到早了要等、待到关门之后，或者两站挨得太紧</span></li>
+        <li class="pair"><span class="tag" data-state="AMBIGUOUS">要你选</span><span>同一个名字有好几处</span></li>
+        <li class="pair"><span class="tag" data-state="UNKNOWN">无法核验</span><span>官网没写，或者核对过的数据已经过期</span></li>
+        <li class="pair"><span class="tag" data-state="NOT_FOUND">未收录</span><span>知识库里没有这个地方</span></li>
+      </ul>
+    </section>
   </section>
 </main>
-
-<svg id="ink" hidden></svg>
 
 <div id="hud">
   <div id="corner"><div id="clock"></div><p id="when"></p><p id="daynote"></p></div>
   <div id="tools"></div>
   <div id="ask"></div>
-  <section id="sign" aria-live="polite"></section>
+  <section id="sign" class="sign" aria-live="polite"></section>
   <div id="strip"></div>
 </div>
 </body>

@@ -24,6 +24,8 @@ export function makeMirror(shared, {blurry = false, sharp = 0.5} = {}) {
     flipped.up.set(up.x, -up.y, up.z).negate();
     flipped.lookAt(eye.x + look.x, -eye.y - look.y, eye.z + look.z);
     flipped.projectionMatrix.copy(camera.projectionMatrix);
+    flipped.projectionMatrix.elements[9] *= -1; // 画框往上移的时候，水底下那台要往下移，不然倒影整个错开
+    flipped.projectionMatrixInverse.copy(flipped.projectionMatrix).invert();
     flipped.updateMatrixWorld();
     matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     matrix.multiply(flipped.projectionMatrix).multiply(flipped.matrixWorldInverse);

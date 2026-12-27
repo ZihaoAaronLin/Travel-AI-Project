@@ -1,12 +1,19 @@
 // 键盘、滚轮、拖动。片子里：空格暂停，左右键换站。作品集里：滚动、拖动、方向键都能转，回车或点一下钻进去。
+// 柱廊里：左右键转身，Esc 回到正前方；上下键和滚轮留给页面，往下是报告。
 import {$} from './dom.js';
 
 const STEP = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1};
 
-// scene：现在是哪一幕；locked：正在等后台，先别动
-export function setUpControls(player, scene, locked) {
+// player：放映机，画不了三维就是 null；scene：现在是哪一幕；locked：正在等后台，先别动
+export function setUpControls(player, vista, scene, locked) {
   const front = () => Math.round(player.state.target);
   const keys = {
+    board({key}) {
+      if (locked() || scrollY > innerHeight / 2) return false;
+      if (key === 'ArrowRight' || key === 'ArrowLeft') vista.step(STEP[key]);
+      else if (key === 'Escape') vista.face(null);
+      else return false;
+    },
     hall(event, onButton) {
       if (STEP[event.key]) player.turn(STEP[event.key]);
       else if (event.key === 'Enter' && !onButton) player.dive(front());
@@ -23,6 +30,7 @@ export function setUpControls(player, scene, locked) {
     const onButton = Boolean(event.target.closest?.('button, a, summary')); // 空格和回车留给按钮自己
     if (keys[scene()]?.(event, onButton) !== false && keys[scene()]) event.preventDefault();
   });
+  if (!player) return;
 
   const screen = $('screen');
   let quiet = 0;

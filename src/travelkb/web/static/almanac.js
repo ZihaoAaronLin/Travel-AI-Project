@@ -1,21 +1,13 @@
-// 月历。翻到哪天、选哪天都由人来定，这里不下任何结论。同一份月历有两种排法：
-//   sky   画面里：抬头看月亮，这个月的每一天绕着它排成一圈，指到哪天，天上的月亮就变成那晚的样子
-//   page  时刻表里：贴行程的那块地方翻过来，印着一页
+// 月历。抬头看月亮，这个月的每一天绕着它排成一圈，指到哪天，月亮就变成那晚的样子。
+// 开场时中间那轮月亮是画面里真的那一轮；在报告那一页里没有天，就在夜色上画一轮。
+// 翻到哪天、选哪天都由人来定，这里不下任何结论。
 import {addDays, addMonths, monthOf, todayIso, weekdayOf} from './dates.js';
-import {$, el} from './dom.js';
+import {el, svg} from './dom.js';
 import {moonOn} from './moon.js';
 import {WEEK, shortDate} from './words.js';
 
-const SVG = $('ink').namespaceURI; // 画线用的 SVG 元素得带上它的名字空间，从页面上现成的那个身上拿
 const MOVE = {ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7};
 const order = Object.keys(WEEK); // 周一到周日
-
-function svg(tag, props, ...kids) {
-  const node = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(props)) node.setAttribute(name, value);
-  node.append(...kids);
-  return node;
-}
 
 // 一枚小月亮。亮的那块由两道弧围成：外面半个圆，里面是压扁的椭圆，月相决定它有多扁、往哪边鼓
 export function moonIcon(phase) {
@@ -32,7 +24,6 @@ export function longDate(iso, today = todayIso()) {
 
 // look(iso)：指到哪天了；pick(iso)：就选这天，null 是照行程里写的；leave()：不选了
 export function makeAlmanac({look, pick, leave}) {
-  let form = 'sky';
   let active = null; // 现在指着哪天
   let chosen = null; // 原来选的是哪天
   let turned = 0; // 指针累计转了多少度：总走近的那边，不会绕一大圈
@@ -49,21 +40,19 @@ export function makeAlmanac({look, pick, leave}) {
     el('button', {class: 'turn', 'aria-label': label, onclick: () => go(addMonths(active, n), true)}, text);
   const written = el('button', {class: 'written', onclick: () => pick(null)}, '照行程里写的日期');
   const back = el('button', {class: 'back', onclick: () => leave()});
+  const disc = el('div', {class: 'disc'}); // 画出来的那轮月亮
   const sky = el(
     'div',
     {class: 'sky'},
+    disc,
     svg('svg', {viewBox: '-400 -400 800 800', class: 'rings', 'aria-hidden': 'true'}, arcs, hand),
     el('div', {class: 'month'}, step('上个月', '‹', -1), title, step('下个月', '›', 1)),
-    el(
-      'div',
-      {class: 'week', 'aria-hidden': 'true'},
-      order.map(day => el('span', {}, WEEK[day].slice(1))),
-    ),
     nights,
     el('div', {class: 'caption', 'aria-hidden': 'true'}, caption),
     written,
   );
-  const node = el('section', {class: 'almanac', role: 'dialog', 'aria-label': '选第 1 天是哪天'}, sky, back);
+  const label = {role: 'dialog', 'aria-modal': 'true', 'aria-label': '选第 1 天是哪天'};
+  const node = el('section', {class: 'almanac', ...label}, sky, back);
 
   node.addEventListener('click', event => event.target === node && leave()); // 点空的地方就是不选了
   // 圈是自己长到鼠标底下的，鼠标没动就不算指着那天，不然一打开就跳到别处去了
@@ -105,7 +94,8 @@ export function makeAlmanac({look, pick, leave}) {
       print();
     }
     opened = true;
-    const {name} = moonOn(iso);
+    const {phase, name} = moonOn(iso);
+    if (node.dataset.moon === 'drawn') disc.replaceChildren(moonIcon(phase));
     caption[0].textContent = shortDate(iso);
     caption[1].textContent = `${WEEK[weekdayOf(iso)]}　${name}`;
     for (const night of nights.children) {
@@ -123,7 +113,6 @@ export function makeAlmanac({look, pick, leave}) {
     const today = todayIso();
     const [year, month] = active.split('-').map(Number);
     title.textContent = `${year} 年 ${month} 月`;
-    nights.style.setProperty('--first', order.indexOf(weekdayOf(`${active.slice(0, 8)}01`)) + 1);
     nights.replaceChildren(
       ...monthOf(active).map((day, i) => {
         const {phase, name} = moonOn(day);
@@ -160,8 +149,8 @@ export function makeAlmanac({look, pick, leave}) {
   const angleOf = i => gap() / 2 + ((i + 0.5) * (Math.PI * 2 - gap())) / nights.children.length;
 
   function layout() {
-    if (form !== 'sky') return;
     const r = radius();
+    if (node.dataset.moon === 'drawn') place(innerWidth / 2, innerHeight / 2);
     node.classList.toggle('small', r < 262);
     node.classList.toggle('tiny', r < 196);
     // 每天那一格放在圈外一点，正好罩住小月亮和数字；格子不比间距宽，窄窗口里才不会点到隔壁
@@ -199,7 +188,6 @@ export function makeAlmanac({look, pick, leave}) {
   }
 
   function point() {
-    if (form !== 'sky') return;
     const want =
       (angleOf([...nights.children].findIndex(night => night.dataset.day === active)) * 180) / Math.PI;
     turned += ((((want - turned) % 360) + 540) % 360) - 180;
@@ -208,24 +196,20 @@ export function makeAlmanac({look, pick, leave}) {
 
   // ---- 打开、收起 ----
 
-  // host：放在哪儿；now：翻到哪天；picked：原来选的，没选过就是 null
-  function open({as, host, now, picked}) {
-    form = as;
+  // now：翻到哪天；picked：原来选的，没选过就是 null；drawn：没有三维画面里的月亮，自己画一轮
+  function open({now, picked, drawn = false}) {
     [active, chosen, rolled, opened, mouse] = [null, picked, 0, false, null];
-    node.dataset.form = as;
+    node.dataset.moon = drawn ? 'drawn' : 'real';
     node.classList.remove('leaving');
-    back.textContent = as === 'sky' ? '回到江面' : '不换了';
+    back.textContent = drawn ? '不换了' : '回到江面';
     written.classList.toggle('chosen', picked === null);
-    if (as === 'sky') node.setAttribute('aria-modal', 'true');
-    else node.removeAttribute('aria-modal');
-    host.append(node);
+    document.body.append(node);
     go(now, true);
     addEventListener('resize', layout);
   }
   function close() {
     if (!node.isConnected) return;
     removeEventListener('resize', layout);
-    if (form !== 'sky') return node.remove();
     node.classList.add('leaving');
     setTimeout(() => node.classList.contains('leaving') && node.remove(), 420);
   }

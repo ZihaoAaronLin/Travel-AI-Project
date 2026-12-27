@@ -45,8 +45,15 @@ export function makeScript(report, skies, before = null) {
   return plan;
 }
 
+// 柱廊里的每一站。before：改之前的那一份报告，给了就记下哪几站是原来进不去、现在改好了的，好演柱子滑回去
+export function bays(report, before = null) {
+  const shut = before ? flatten(before).filter(({kind}) => kind === 'shut') : [];
+  const was = new Set(shut.map(({key}) => key));
+  return flatten(report).map(stop => ({...stop, mended: stop.kind !== 'shut' && was.has(stop.key)}));
+}
+
 // 报告是一天一天的，片子是一站一站的：摊平，顺手把时刻换成小数
-function flatten(report) {
+export function flatten(report) {
   return report.days.flatMap((day, dayIndex) =>
     day.stops.map(stop => ({
       options: [],

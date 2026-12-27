@@ -3,17 +3,21 @@
 //   film     片子：沿多瑙河一站一站飞过去
 //   hall     旋转作品集：每一站的定格
 //   works    钟楼里：看它是怎么核的；等模型想怎么改时也在这里
+//   piazza   柱廊：整份行程一眼看全，每一站占一个柱间
 import {Quaternion, Vector3} from '../vendor/three.js';
 import {drawCard} from './card.js';
 import {makeClarity} from './clarity.js';
 import {makeFilm} from './film.js';
 import {makeHall} from './hall.js';
 import {makeLanding} from './landing.js';
+import {makePiazza} from './piazza.js';
 import {BEAT, CODA, SOUNDS} from './score.js';
+import {bays} from './script.js';
 import {makeSound} from './sound.js';
 import {makeStage} from './stage.js';
 import {loadSteinway} from './steinway.js';
 import {clamp, mix, ramp, smooth} from './track.js';
+import {makeVisit} from './visit.js';
 import {makeWatch} from './watch.js';
 import {makeWorks} from './works.js';
 
@@ -27,6 +31,7 @@ export function makePlayer(canvas, curtain, on) {
   const hall = makeHall(stage);
   const landing = makeLanding(stage);
   const works = makeWorks(stage);
+  const piazza = makePiazza(stage);
   const S = {
     mode: 'landing',
     clock: 0, // 打开以后过了几秒。水、星星、灯光都跟着它走，暂停也不停
@@ -42,6 +47,7 @@ export function makePlayer(canvas, curtain, on) {
     // 作品集：转到第几张、要转到第几张、放大了多少、要放大到多少、正钻进第几张
     ...{scroll: 0, target: 0, zoom: 0, zoomTo: 0, diving: null},
     entered: 0, // 钟楼：第几秒进来的
+    back: 'landing', // 去柱廊之前在哪一幕
   };
   let running = true;
   warm();
@@ -134,6 +140,7 @@ export function makePlayer(canvas, curtain, on) {
     }
   }
   const watch = makeWatch(works, play, on);
+  const visit = makeVisit(piazza, play, on);
 
   // ---- 换幕 ----
 
@@ -158,13 +165,14 @@ export function makePlayer(canvas, curtain, on) {
     if (mode === 'landing') stage.camera.clearViewOffset();
     on.mode?.(mode);
   }
-  // 四套布景共用一个舞台，一次只立一套
+  // 五套布景共用一个舞台，一次只立一套
   function stand(mode) {
     if (mode === 'film') film.reveal();
     else film.hide();
     if (mode !== 'hall') hall.hide();
     if (mode !== 'works') works.hide();
     if (mode !== 'landing') landing.hide();
+    if (mode !== 'piazza') piazza.hide();
   }
 
   // ---- 开场 ----
@@ -333,6 +341,33 @@ export function makePlayer(canvas, curtain, on) {
   const think = () => enterWorks(() => watch.think()); // 模型在想怎么改，光雨一阵一阵地落
   const conclude = share => new Promise(done => watch.conclude(share, done)); // 想好了：share 是改成了几成
 
+  // ---- 柱廊 ----
+
+  // report：给哪一份报告，还没核验就是 null；before：改之前的那一份，给了就演柱子滑回去；change：页面要换什么。
+  // 落黑幕，搭好柱廊再拉开。已经站在里面的，就地换
+  let seen = false; // 从高处走过来只演一次，之后几步就到
+  function square(report, before, change) {
+    const stops = report ? bays(report, before) : [];
+    if (S.mode === 'piazza') {
+      visit.open(stops, 'here');
+      return change();
+    }
+    cut(() => {
+      change();
+      S.back = S.mode;
+      visit.open(stops, seen ? 'near' : 'far');
+      seen = away = true; // 搭柱廊要顿一下，那一帧不算慢
+      enter('piazza');
+    });
+  }
+  // 从柱廊回到去之前的那一幕
+  function leave(change) {
+    cut(() => {
+      change();
+      if (S.mode === 'piazza') enter(S.back);
+    });
+  }
+
   // ---- 每一帧 ----
 
   function drawLanding(dt) {
@@ -448,14 +483,19 @@ export function makePlayer(canvas, curtain, on) {
     stage.render(S.clock, works.place);
   }
 
-  const DRAW = {landing: drawLanding, film: drawFilm, hall: drawHall, works: drawWorks};
+  function drawPiazza(dt) {
+    visit.show(dt, S.pointer.x - S.touched.x);
+    stage.render(S.clock, piazza.place);
+  }
+
+  const DRAW = {landing: drawLanding, film: drawFilm, hall: drawHall, works: drawWorks, piazza: drawPiazza};
   function draw(dt) {
     S.clock += dt;
     const soft = 1 - Math.exp(-dt * 1.8);
     S.look = {x: mix(S.look.x, S.pointer.x, soft), y: mix(S.look.y, S.pointer.y, soft)};
-    if (S.mode === 'landing' || S.mode === 'film') stage.stroke(S.touched, S.pointer); // 划过水面，漾开一圈
-    S.touched = S.pointer;
+    if (['landing', 'film', 'piazza'].includes(S.mode)) stage.stroke(S.touched, S.pointer); // 划过水面，漾开一圈
     DRAW[S.mode](dt);
+    S.touched = S.pointer;
   }
 
   let before = 0;
@@ -485,5 +525,6 @@ export function makePlayer(canvas, curtain, on) {
     ...{lookUp, level, showMoon, point, home, read, giveUp, screen, reload, seek, skip, goOn, pickClock},
     ...{gallery, refresh, dive, turn, turnTo, scrollBy, settle},
     ...{explain, think, conclude, setSound, draw, resize},
+    ...{square, leave, visit},
   };
 }
