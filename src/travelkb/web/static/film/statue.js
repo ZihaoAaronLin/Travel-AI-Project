@@ -7,7 +7,7 @@ import {COMMON} from './glsl.js';
 export async function loadStatue(shared, lamp, folder = '/static/vendor/penelope') {
   const [shape, skin] = await Promise.all([
     fetch(`${folder}/penelope.bin`).then(answer => answer.arrayBuffer()),
-    fetch(`${folder}/penelope.jpg`).then(answer => answer.blob()).then(blob => createImageBitmap(blob, {imageOrientation: 'flipY'})), // prettier-ignore
+    fetch(`${folder}/penelope.jpg`).then(answer => answer.blob()).then(blob => createImageBitmap(blob, {colorSpaceConversion: 'none'})), // prettier-ignore
   ]);
   const mesh = new Mesh(unpack(shape), marble(shared, lamp, texture(skin)));
   mesh.layers.enable(STONE);
@@ -37,7 +37,7 @@ function unpack(buffer) {
 
 function texture(image) {
   const map = new CanvasTexture(image);
-  map.flipY = false; // 图拆开的时候已经翻过来了
+  map.flipY = false; // 文件里存的就是显卡要的上下顺序
   map.generateMipmaps = true;
   map.minFilter = LinearMipmapLinearFilter;
   map.magFilter = LinearFilter;

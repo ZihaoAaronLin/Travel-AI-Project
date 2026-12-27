@@ -16,11 +16,11 @@
 | 文件 | 里面是什么 |
 |---|---|
 | `penelope.bin` | 点数、面数（两个 uint32）；盒子的一角和大小（六个 float32）；每个点在盒子里的位置（三个 uint16）；每个点在贴图上的位置（两个 uint16）；每个面的三个点（uint16） |
-| `penelope.jpg` | 红、绿：这一点朝哪边，从球面投影摊平了存；蓝：有多暗 |
+| `penelope.jpg` | 红、绿：这一点朝哪边，从球面投影摊平了存；蓝：有多暗。第一行就是贴图坐标的 0，不用再上下翻 |
 
 读法见 `film/statue.js`。
 
 指纹（sha256），测试会核对：
 
     f59a8b528fcab883789910d0519f110a1cc54cd920199c608da69380821e715b  penelope.bin
-    b99d54c2536cc460cad7862c36483ce887d57def4fb50933e86588be98348b0c  penelope.jpg
+    fb6f4ce408ec776f6591037a897709deede2db2807ff54b7506992ea2281a4eb  penelope.jpg

@@ -200,6 +200,16 @@ def test_the_close_ups_come_first_and_only_once(visit):
     assert back["t"] > 0
 
 
+def test_the_picture_goes_dark_only_before_the_first_flight(visit):
+    # 走回来、原地换一份行程，画面一直亮着。有过一次算成了无穷大减无穷大，改好行程以后整屏是黑的
+    [first] = visit("open", start="far", look=[0])
+    [back] = visit("open", start="near", look=[0])
+    [stayed] = visit("shut", start="far", steps=[[8, "trip", ["open"]]], look=[8.1])
+
+    assert first["fade"] > 0.9
+    assert back["fade"] == stayed["fade"] == 0
+
+
 def test_without_the_statue_the_flight_starts_at_once(visit):
     # 雕像是单独的文件，没载进来就不放特写，不能让人对着一片黑等十秒
     [now] = visit("open", start="far", look=[0])

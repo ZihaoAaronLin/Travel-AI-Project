@@ -8,6 +8,7 @@ const LAMP = {open: 1, twin: 0.7, mist: 0.36}; // 进得去的灯全亮；同名
 const TURN = 3.2; // 转身多快
 const PLUNGE = 1.1; // 第几秒开始俯冲
 const BELLS = [4.2, 3.4, 2.7, 2.1, 1.6, 1.18, 0.83, 0.54, 0.28]; // 收拢前几秒各敲一声小铃，越来越密
+const LIGHT = 1.2; // 画面从全黑亮起来要几秒
 const GAZE = 2.6; // 落到圆心以后，在月下站几秒，天才开始亮
 
 // piazza：布景；play：放声音；on：把每一站在屏幕上的位置告诉页面
@@ -40,7 +41,7 @@ export function makeVisit(piazza, play, on) {
     if (from === 'near' && dawn > 0) dawn = LASTS;
     // 特写里的雕像是单独的文件，没载进来就直接起飞
     if (!was) t = {far: piazza.ready() ? -PRELUDE : 0, near: piazza.WALK - 2.4, here: piazza.WALK}[from];
-    [since, born] = [t, from === 'far' ? t : -Infinity];
+    [since, born] = [t, from === 'far' ? t : t - LIGHT]; // 走回来、原地换，画面本来就亮着
     heard = cues.filter(([at]) => at < t).length;
   }
 
@@ -93,7 +94,7 @@ export function makeVisit(piazza, play, on) {
     daybreak(dt);
     now = look();
     const change = was ? smooth(ramp(t, since, since + 1.4)) : 1;
-    const fade = 1 - smooth(ramp(t, born, born + 1.2));
+    const fade = 1 - smooth(ramp(t, born, born + LIGHT));
     piazza.show(t, {...now, ...eye, dawn, change, dt, fade});
     ring();
     const said = t < 0 ? preludeAt(t).line : null; // 特写里那句话淡出来几成
