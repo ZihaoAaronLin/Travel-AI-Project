@@ -3,7 +3,8 @@
     pbpaste | uv run python scripts/audit.py     # 先复制行程，再跑这一行（Mac）
     uv run python scripts/audit.py 行程.txt       # 或者给一个文件
 
-行程只写了「第 1 天」、没写日期的话，加 --start 2026-12-26 告诉它从哪天开始。
+行程只写了「第 1 天」、没写日期，或者想换个日期核，加 --start 2026-12-26 告诉它从哪天开始：
+整份行程跟着挪，行程里写的日期不再算数。
 核出「必须改」的，会问要不要让模型试着改；改完还是由代码重新核一遍。
 
 抄表格和出主意这两步用本机的 claude 命令，走 Claude 订阅；其余都是代码。
@@ -35,7 +36,7 @@ MODEL_STEPS = {"extract": "抄完了", "improve": "交了一张改动单"}  # �
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="核验一份现成的行程")
     parser.add_argument("file", nargs="?", type=Path, help="行程文件；不给就读标准输入")
-    parser.add_argument("--start", type=dt.date.fromisoformat, help="第 1 天是哪天，YYYY-MM-DD")
+    parser.add_argument("--start", type=dt.date.fromisoformat, help="第 1 天改从哪天开始，YYYY-MM-DD")
     parser.add_argument("--model", help="用哪个模型抄表格；不给就用 claude 的默认模型")
     args = parser.parse_args(argv)
 

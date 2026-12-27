@@ -133,6 +133,17 @@ def test_start_date_is_used(http, llm):
     assert [d["date"] for d in dated["report"]["days"]] == ["2026-10-05", "2026-10-06"]
 
 
+def test_the_day_you_pick_wins_over_the_text(http):
+    # 行程写的是 10 月 5 日、6 日。选了 19 日，就按 19、20 日核，改行程的时候也还是这两天
+    audit = new_audit(http, start_date="2026-10-19")
+    days = audit["report"]["days"]
+
+    assert [d["date"] for d in days] == ["2026-10-19", "2026-10-20"]
+    assert "10 月 5 日" in days[0]["note"]
+    fixed = http.post(f"/api/audits/{audit['id']}/improve").json()["improved"]["report"]["days"]
+    assert [d["date"] for d in fixed] == ["2026-10-19", "2026-10-20"]
+
+
 # ---- 看得出谁做了什么 ----
 
 

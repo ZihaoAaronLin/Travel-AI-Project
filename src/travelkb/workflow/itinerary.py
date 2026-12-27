@@ -61,10 +61,17 @@ class DayDate:
 def settle_dates(
     draft: ItineraryDraft, today: dt.date, start_date: dt.date | None = None
 ) -> list[DayDate]:
-    """给每一天定下日期。写了日期的照写的来；没写的，从起始日或别的天往前后数。"""
+    """给每一天定下日期。写了的照写的来，没写的从别的天往前后数。
+
+    用户自己选了第 1 天（start_date），就以选的为准：整份行程跟着挪。
+    """
     written = [_read_date(day.date, today) for day in draft.days]
-    first_day = start_date or _first_day(draft, written)
-    return [_settle(day, date, first_day) for day, date in zip(draft.days, written, strict=True)]
+    first_day = _first_day(draft, written)
+    if start_date is None or start_date == first_day:
+        return [
+            _settle(day, date, first_day) for day, date in zip(draft.days, written, strict=True)
+        ]
+    return [_move(day, first_day, start_date) for day in draft.days]
 
 
 def _read_date(text: str | None, today: dt.date) -> dt.date | None:
@@ -87,6 +94,24 @@ def _first_day(draft: ItineraryDraft, written: list[dt.date | None]) -> dt.date 
         if date is not None:
             return date - dt.timedelta(days=day.day - 1)
     return None
+
+
+def _move(day: DayDraft, first_day: dt.date | None, start_date: dt.date) -> DayDate:
+    """第 1 天从 first_day 挪到 start_date，这一天跟着挪。写了日期的，中间隔几天照原来的隔。"""
+    # 没写年份的，指第 1 天以后最近的那一天
+    written = _read_date(day.date, first_day) if first_day else None
+    if written is not None:
+        date = start_date + (written - first_day)
+        return DayDate(date, f"行程写的是 {_zh(written)}，按你选的，挪到 {_zh(date)}核验。")
+    date = start_date + dt.timedelta(days=day.day - 1)
+    if day.date is not None:
+        return DayDate(date, f"行程写的日期 {day.date} 不存在，从你选的第 1 天往后数。")
+    # 有日期被挪走，行程写的星期几说的就是原来那天，不再拿它对；整份都没写日期的，才对
+    return DayDate(date) if first_day else _settle(day, date, None)
+
+
+def _zh(date: dt.date) -> str:
+    return f"{date.month} 月 {date.day} 日"
 
 
 def _settle(day: DayDraft, date: dt.date | None, first_day: dt.date | None) -> DayDate:
