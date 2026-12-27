@@ -3,9 +3,8 @@
 import {clamp, mix, ramp, smooth} from './track.js';
 
 const LAMP = {open: 1, twin: 0.7, mist: 0.36}; // 进得去的灯全亮；同名没选的半亮；说不准的只有一点光；其余是黑的
-const TURN = 3.2; // 转身多快
-
 const COLD = {shut: 1}; // 堵死的那几间：冷冷的一点天光，看得见柱子挡在当中
+const TURN = 3.2; // 转身多快
 
 // piazza：布景；play：放声音；on：把每一站在屏幕上的位置告诉页面
 export function makeVisit(piazza, play, on) {
@@ -40,7 +39,6 @@ export function makeVisit(piazza, play, on) {
     const flame = 1 + 0.035 * Math.sin(t * 7.3 + i * 2.1) * Math.sin(t * 3.1 + i);
     return (LAMP[kind] ?? 0) * breath * flame * smooth(ramp(t, 1 + i * step, 1.9 + i * step));
   }
-
   const cold = i => (COLD[stops[i].kind] ?? 0) * (1 - order(i)) * smooth(ramp(t, 1, 2.4));
 
   // moved：鼠标这一帧横着挪了多少。手一动，人就偏开一两步，柱子跟着散；手停下，又站回圆心，柱子收拢

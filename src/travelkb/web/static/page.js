@@ -178,7 +178,7 @@ function showFirstDay() {
 
 function go(next) {
   if (next !== scene()) closeAlmanac(); // 正翻着月历就换幕（比如画面放不动了），先收起来
-  if (next !== 'board') scrollTo(0, 0);
+  if (next !== 'board') scrollTo({top: 0, behavior: 'instant'}); // 滚到报告里再走的，回来时画面要在原位
   document.body.dataset.scene = next;
   rest();
   hud?.tools(next, loud, busy);

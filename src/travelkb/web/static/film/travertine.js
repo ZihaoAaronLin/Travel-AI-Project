@@ -118,19 +118,20 @@ const FRAGMENT = `
       if (uMirror > .5 && vWorld.y < 0.) discard;
       vec3 N = normalize(gl_FrontFacing ? vN : -vN), d = vWorld - cameraPosition;
       float l = length(d), r = length(vWorld.xz);
+      float open = clamp(vStone.x, 0., 1.); // 轮廓边上插值会冲过头，变成负的就是一个白点
       d /= l;
       vec3 own = stone(N) * mix(.40, 1., smoothstep(-.1, .5, vWorld.y)); // 贴着水的地方是湿的
       if (r < 4.) own = mix(own * 1.3, vec3(.95, .66, .26), inlay(r));
       vec3 silver = vec3(.72, .86, 1.14), key = normalize(vec3(-.74, .46, .48));
       float roofed = smoothstep(60.5, 64., r) * step(vWorld.y, 14.4); // 檐下，天光照不进来
-      float sky = vStone.x * mix(1., .30, roofed);
+      float sky = open * mix(1., .30, roofed);
       float shape = max(dot(N, key), 0.);
       float rim = max(dot(N, uMoonDir), 0.) * mix(1., .35, roofed);
       float above = smoothstep(15.9, 16.5, vWorld.y); // 檐口以上：灯被挡住了，只有月色
       vec3 c = own * silver * sky * (.028 + .020 * N.y + .30 * shape * shape + .07 * shape)
         * (1. + .8 * above);
-      c += own * uMoonlight * rim * .55 * vStone.x;
-      c += own * lamps(N) * mix(.35, 1., vStone.x) * (1. - above);
+      c += own * uMoonlight * rim * .55 * open;
+      c += own * lamps(N) * mix(.35, 1., open) * (1. - above);
       gl_FragColor = vec4(withFog(c, l, d), 1.);
     }
   `;
