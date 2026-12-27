@@ -16,23 +16,25 @@ FILM = Path(__file__).resolve().parents[2] / "src" / "travelkb" / "web" / "stati
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="没装 node")
 
-# 每秒 60 帧往前走。steps：[从第几秒起, 做什么, 给什么]；look：要看哪几秒
-# 每秒 60 帧往前走。steps：[从第几秒起, 做什么, 给什么]；look：要看哪几秒
+# 每秒 60 帧往前走。steps：[从第几秒起, 做什么, 给什么]；look：要看哪几秒；
+# ready：特写要用的雕像载进来了没有
 ASK = """
 import {plan, stand} from './colonnade.js';
 import {makeVisit} from './visit.js';
-const [trip, from, steps, look] = JSON.parse(process.argv[2]);
+const [trip, from, steps, look, ready] = JSON.parse(process.argv[2]);
 const stops = kinds => kinds.map(kind => ({kind, dayIndex: 0}));
 let made, last, near;
 const played = [];
 const piazza = {
   WALK: 5.2,
+  ready: () => ready,
   load: list => (made = plan(list)),
   plan: () => made,
   places: () => [],
   show: (t, now) => (last = {t, ...now}),
 };
-const on = {bays: (_, arrived) => (near = arrived)};
+let said;
+const on = {bays: (_, arrived, day, share) => ([near, said] = [arrived, share])};
 const visit = makeVisit(piazza, name => played.push(name), on);
 visit.open(stops(trip), from);
 const act = {
@@ -57,7 +59,7 @@ for (let frame = 0; wanted.length; frame++) {
   const astray = stand(made, last.loose).filter(({angle, home}) => Math.abs(angle - home) > 1e-9);
   seen.push({
     ...last,
-    ...{at, near_: near, astray: astray.length, played: [...played]},
+    ...{at, near_: near, said, lapse: visit.lapse(), astray: astray.length, played: [...played]},
     lit: line.map(n => last.power[n]), // 每一站的灯
     shut: line.map(n => last.loose[n]), // 每一站堵着几成
   });
@@ -69,15 +71,15 @@ console.log(JSON.stringify(seen));
 @pytest.fixture(scope="module")
 def visit(tmp_path_factory):
     folder = tmp_path_factory.mktemp("visit")
-    for name in ("visit.js", "colonnade.js", "dawn.js", "track.js"):
+    for name in ("visit.js", "colonnade.js", "dawn.js", "flight.js", "prelude.js", "track.js"):
         shutil.copy(FILM / name, folder)
     (folder / "package.json").write_text('{"type": "module"}')
     (folder / "ask.js").write_text(ASK)
 
     # kinds：每一站是哪一种；look：看第几秒
-    def run(*kinds: str, look: list[float], start="here", steps=()) -> list[dict]:
+    def run(*kinds: str, look: list[float], start="here", steps=(), ready=False) -> list[dict]:
         done = subprocess.run(
-            [NODE, "ask.js", json.dumps([kinds, start, steps, look])],
+            [NODE, "ask.js", json.dumps([kinds, start, steps, look, ready])],
             cwd=folder,
             capture_output=True,
             text=True,
@@ -173,6 +175,33 @@ def test_hurrying_gets_you_there_sooner(visit):
     soon, later = visit("open", start="far", steps=[[0.5, "hurry", None]], look=[2, 3])
     assert soon["t"] > 5.2
     assert later["t"] - soon["t"] == pytest.approx(1)  # 到了就恢复平常的快慢
+
+
+def test_the_close_ups_come_first_and_only_once(visit):
+    first, flying = visit("open", start="far", look=[0, 12], ready=True)
+    assert first["t"] < -8
+    assert first["said"] == 0  # 有特写，字还没出来
+    assert flying["t"] > 0
+    assert flying["said"] is None  # 起飞以后，那句话和「跳过」都收走
+
+    [back] = visit("open", start="near", look=[0], ready=True)
+    assert back["t"] > 0
+
+
+def test_without_the_statue_the_flight_starts_at_once(visit):
+    # 雕像是单独的文件，没载进来就不放特写，不能让人对着一片黑等十秒
+    [now] = visit("open", start="far", look=[0])
+    assert 0 <= now["t"] < 0.1
+
+
+def test_one_click_skips_the_close_ups(visit):
+    steps = [[1.5, "hurry", None]]
+    soon, later = visit("open", start="far", steps=steps, look=[1.6, 2.4], ready=True)
+
+    assert 0 <= soon["t"] < 0.3
+    assert soon["fade"] > 0.8  # 从黑里亮起来，不是硬切
+    assert later["t"] - soon["t"] == pytest.approx(0.8)  # 跳到起飞，不是连飞也快进
+    assert soon["played"] == later["played"] == ["dark"]  # 跳过去的那几声不补
 
 
 def test_time_runs_fast_only_while_the_sky_is_turning(visit):

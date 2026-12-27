@@ -1,11 +1,14 @@
 // 柱廊的石头：洞石。冷的是天光，暖的是灯。灯藏在柱脚前面，只有进得去的那几站亮着，见 piazza.js。
 import {DataTexture, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector3} from '../vendor/three.js';
+import {BEAM} from './beam.js';
+import {CHISEL, makeWords} from './chisel.js';
 import {COMMON} from './glsl.js';
 
 const WIDE = 128; // 一臂最多记几个柱间的灯
 const [SILVER, ROSE] = [new Vector3(0.72, 0.86, 1.14), new Vector3(1.24, 0.93, 0.88)];
 
-export function makeTravertine(shared) {
+// lamp：黑场特写里那盏会走的灯，见 beam.js
+export function makeTravertine(shared, lamp) {
   const lit = new DataTexture(new Uint8Array(WIDE * 2 * 4), WIDE, 2, RGBAFormat, UnsignedByteType);
   const own = {
     uLit: {value: lit}, // 每个柱间的灯多亮：红色那一格记暖的，绿色那一格记冷的。两行：左臂、右臂
@@ -14,8 +17,9 @@ export function makeTravertine(shared) {
     uLine: {value: 60}, // 晨光滑到多高（米），这条线以上照得到
     uFirst: {value: 0}, // 晨光多强
     uKey: {value: new Vector3()}, // 天光什么颜色：夜里是银的，黄昏染一点晚霞
+    uWords: {value: makeWords()}, // 圆盘上刻的那一圈字
   };
-  const material = new ShaderMaterial({uniforms: {...shared, ...own}, vertexShader: VERTEX, fragmentShader: FRAGMENT}); // prettier-ignore
+  const material = new ShaderMaterial({uniforms: {...shared, ...lamp, ...own}, vertexShader: VERTEX, fragmentShader: FRAGMENT}); // prettier-ignore
 
   // plan：柱子的布置。power、cold：一条半径一个数，它右手边那一间的灯多亮、冷光多亮；堵死的那几间靠冷光才看得见柱子
   function light({lines, bay, gate}, power, cold) {
@@ -34,8 +38,8 @@ export function makeTravertine(shared) {
     own.uLine.value = line;
     own.uFirst.value = strong;
   }
-  // dusk：黄昏还剩几成。人朝东飞，晚霞在背后，正好照在两臂朝里的这一面
-  const blush = dusk => own.uKey.value.lerpVectors(SILVER, ROSE, dusk);
+  // dusk：黄昏还剩几成。人朝东飞，晚霞在背后，正好照在两臂朝里的这一面。world：外面的世界亮着几成，特写里是 0
+  const blush = (dusk, world = 1) => own.uKey.value.lerpVectors(SILVER, ROSE, dusk).multiplyScalar(world);
   blush(0);
   return {material, light, shine, blush};
 }
@@ -64,12 +68,21 @@ const VERTEX = `
 
 const FRAGMENT = `
     ${COMMON}
+    ${BEAM}
     uniform sampler2D uLit;
     uniform float uGate, uBay, uMirror, uLine, uFirst;
     uniform vec3 uKey;
     varying vec3 vWorld, vN;
     varying vec2 vStone; // 挡住了几成天光；是哪一块石头
 
+    // 圆心那块圆盘上嵌的金线：一圈，和十六道朝外的细线
+    float inlay(float r, float at) {
+      float soft = max(fwidth(r), .012), ring = smoothstep(.05 + soft, .05, abs(r - 1.72));
+      float turn = fract(at * 16. / 6.2831853) - .5;
+      float ray = smoothstep(.03 + soft, .03, abs(turn) * r * .39) * step(.5, r) * step(r, 1.72);
+      return max(ring, ray * .8);
+    }
+    ${CHISEL}
     // 一盏灯照到这一点有多亮。lift：光往上打得更远，像埋在地上的射灯
     float lamp(vec3 at, vec3 N, float lift) {
       vec3 L = at - vWorld;
@@ -120,14 +133,8 @@ const FRAGMENT = `
         * smoothstep(.52, .70, noise(wall * vec2(.8, 2.6)));
       vec3 c = mix(vec3(.55, .505, .435), vec3(.68, .645, .575), cloud) * (1. + .17 * bed)
         * (.93 + .13 * hash(id + 3.1));
-      return c * (1. - .42 * holes * smoothstep(.045, .018, pixel)) * (1. - .45 * gap);
-    }
-    // 圆心那块圆盘上嵌的金线：一圈，和十六道朝外的细线
-    float inlay(float r) {
-      float soft = max(fwidth(r), .012), ring = smoothstep(.05 + soft, .05, abs(r - 1.72));
-      float turn = fract(atan(vWorld.x, vWorld.z) * 16. / 6.2831853) - .5;
-      float ray = smoothstep(.03 + soft, .03, abs(turn) * r * .39) * step(.5, r) * step(r, 1.72);
-      return max(ring, ray * .8) * step(.25, vWorld.y);
+      holes *= smoothstep(.045, .018, pixel) * smoothstep(.0015, .005, pixel); // 凑得很近时，换成下面 carved 里真的凹进去的孔
+      return c * (1. - .42 * holes) * (1. - .45 * gap);
     }
     void main() {
       if (uMirror > .5 && vWorld.y < 0.) discard;
@@ -138,7 +145,14 @@ const FRAGMENT = `
       // 贴着水的地方是湿的
       vec3 own = vStone.y < -.5 ? vec3(.34, .22, .10)
         : stone(N) * mix(.40, 1., smoothstep(-.1, .5, vWorld.y));
-      if (r < 4.) own = mix(own * 1.3, vec3(.95, .66, .26), inlay(r));
+      bool disc = r < 4.;
+      float gold = disc && vWorld.y > .25 ? max(inlay(r, atan(vWorld.x, vWorld.z)), words(vWorld.xz)) : 0.;
+      // 圆盘是磨光的花岗岩，深色，金线和字亮在上面；底下两级再暗一点
+      if (disc) {
+        float grain = (noise(vWorld.xz * 210.) - .5) * smoothstep(.006, .002, fwidth(r));
+        own = mix(vec3(.30, .285, .27) * (1. + .3 * grain) * mix(.62, 1., step(r, 2.21)),
+          vec3(.95, .66, .26), gold);
+      }
       vec3 silver = uKey, key = normalize(vec3(-.74, .46, .48));
       float roofed = smoothstep(60.5, 64., r) * step(vWorld.y, 14.4) * step(r, 90.); // 檐下，天光照不进来
       float sky = open * mix(1., .30, roofed);
@@ -158,6 +172,11 @@ const FRAGMENT = `
         c += own * vec3(1., .55, .20) * uFirst * reach * open
           * (edge * edge * 16. + edge * 3. + grazing(N, -d, 4.) * 1.4);
         if (vStone.y < -.5) c += vec3(1., .62, .22) * uFirst * reach * 3.; // 方尖碑顶上的铜十字架，第一个亮
+      }
+      if (uBeamColor.r > 0.) {
+        vec3 P = disc ? vWorld : vWorld + vStone.y * vec3(3.1, 1.9, 2.3);
+        vec3 bare = disc ? own * mix(.58, 1.06, gold) : own * (1. - .5 * pores(P));
+        c += beam(bare, disc ? mix(.46, .30, gold) : .55, vWorld, carved(N, P, disc && N.y > .5), -d);
       }
       gl_FragColor = vec4(withFog(c, l, d), 1.);
     }

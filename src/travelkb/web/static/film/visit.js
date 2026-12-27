@@ -1,18 +1,20 @@
-// 柱廊里演什么：月下从高处走到圆心，转身正对某一站；模型改好以后，错开的柱子一根根滑回去，灯跟着亮；站一会儿，天就亮了。
+// 柱廊里演什么：先是几个黑场特写，再从高空俯冲下来落到圆心，转身正对某一站；模型改好以后，错开的柱子一根根滑回去，灯跟着亮；站一会儿，天就亮了。
 // 哪一站开、哪一站关，是后台报告里写好的，天亮不亮都不改。
 import {LASTS, SPARK} from './dawn.js';
+import {CUES, PRELUDE, preludeAt} from './prelude.js';
 import {clamp, mix, ramp, smooth} from './track.js';
 
 const LAMP = {open: 1, twin: 0.7, mist: 0.36}; // 进得去的灯全亮；同名没选的半亮；说不准的只有一点光；其余是黑的
 const TURN = 3.2; // 转身多快
-const PLUNGE = 1.7; // 第几秒开始俯冲
-const GAZE = 2.6; // 走到圆心以后，在月下站几秒，天才开始亮
+const PLUNGE = 1.1; // 第几秒开始俯冲
+const GAZE = 2.6; // 落到圆心以后，在月下站几秒，天才开始亮
 
 // piazza：布景；play：放声音；on：把每一站在屏幕上的位置告诉页面
 export function makeVisit(piazza, play, on) {
   let stops = [];
-  let t = 0; // 走进来第几秒
-  let haste = 1; // 点一下就快步走到
+  let t = 0; // 第几秒。0 是开始俯冲，负的是前面的特写
+  let born = 0; // 画面从第几秒亮起来
+  let haste = 1; // 点一下就快进到落地
   let told = 0; // 收回去几间，声音放过几下
   let heard = 0; // 进来的路上该响的，响到第几个了
   let lapse = 0; // 时间快进的时候，水比平时多流了几秒
@@ -25,19 +27,20 @@ export function makeVisit(piazza, play, on) {
   let since = 0; // 第几秒换的
 
   // list：摊平的每一站 {kind, dayIndex}；
-  // from：far 从高处走过来，near 从旁边几步走过来，here 就在原地换一份
+  // from：far 从特写和高空开始，near 只走最后几步，here 就在原地换一份
   function open(list, from = 'far') {
     stops = list;
     piazza.load(stops);
     const same = now.loose.length === piazza.plan().lines.length; // 站多到柱廊重搭过，就对不上号了
     was = from === 'here' && same ? now : null;
     [facing, haste, told] = [null, 1, 0];
-    heard = {far: 0, near: 1, here: 2}[from];
     if (from !== 'here') Object.assign(eye, {turn: 0, spin: 0, near: 0, push: 0, aside: 0});
     if (from === 'far') dawn = 0;
     if (from === 'near' && dawn > 0) dawn = LASTS;
-    if (!was) t = {far: 0, near: piazza.WALK - 2.4, here: piazza.WALK}[from];
-    since = t;
+    // 特写里的雕像是单独的文件，没载进来就直接起飞
+    if (!was) t = {far: piazza.ready() ? -PRELUDE : 0, near: piazza.WALK - 2.4, here: piazza.WALK}[from];
+    [since, born] = [t, from === 'far' ? t : -Infinity];
+    heard = cues.filter(([at]) => at < t).length;
   }
 
   const kindAt = ({bay}) => stops[bay]?.kind;
@@ -89,20 +92,23 @@ export function makeVisit(piazza, play, on) {
     daybreak(dt);
     now = look();
     const change = was ? smooth(ramp(t, since, since + 1.4)) : 1;
-    piazza.show(t, {...now, ...eye, dawn, change, dt, lapse});
+    const fade = 1 - smooth(ramp(t, born, born + 1.2));
+    piazza.show(t, {...now, ...eye, dawn, change, dt, fade});
     ring();
-    on.bays?.(piazza.places(), t >= piazza.WALK - 0.5, smooth(ramp(dawn, SPARK - 4, SPARK + 2)));
+    const said = t < 0 ? preludeAt(t).line : null; // 特写里那句话淡出来几成
+    on.bays?.(piazza.places(), t >= piazza.WALK - 0.5, smooth(ramp(dawn, SPARK - 4, SPARK + 2)), said);
   }
 
   // 现在时间走得有多急：飞进来的一路上，和天亮的那十几秒里
   function hurried() {
-    if (t < piazza.WALK) return 1 - smooth(ramp(t, piazza.WALK - 1.2, piazza.WALK));
+    if (t < piazza.WALK)
+      return smooth(ramp(t, -1, 0)) * (1 - smooth(ramp(t, piazza.WALK - 1.2, piazza.WALK)));
     return smooth(ramp(dawn, 0, 1.5)) * (1 - smooth(ramp(dawn, LASTS - 5, LASTS - 1)));
   }
 
-  // 俯冲时一阵风，四排收拢时一个和弦；收回去一间，响一声
+  // 特写一个镜头一个低音，俯冲时一阵风，四排收拢时一个和弦；收回去一间，响一声
+  const cues = [...CUES, [PLUNGE, 'leap'], [piazza.WALK - 0.9, 'rest']]; // prettier-ignore
   function ring() {
-    const cues = [[PLUNGE, 'leap'], [piazza.WALK - 0.9, 'rest']]; // prettier-ignore
     if (heard < cues.length && t > cues[heard][0]) play(cues[heard++][1]);
     const back = (line, n) => was?.loose[n] > 0 && kindAt(line) !== 'shut' && t > slides(line, n) + 1.2;
     const count = piazza.plan().lines.filter(back).length;
@@ -115,10 +121,16 @@ export function makeVisit(piazza, play, on) {
     if (before < SPARK && dawn >= SPARK && before > 0) play('finale'); // 第一缕光
   }
 
+  // 点一下：特写里就跳到起飞，跳过去的那几声不补；飞的时候就快进到落地
+  function hurry() {
+    if (t >= 0) return (haste = t < piazza.WALK ? 4 : 1);
+    [t, born, heard] = [0, 0, CUES.length];
+  }
+
   return {
     ...{open, show},
     face: i => (facing = i),
     lapse: () => lapse,
-    hurry: () => (haste = t < piazza.WALK ? 4 : 1),
+    hurry,
   };
 }

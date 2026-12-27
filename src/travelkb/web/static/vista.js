@@ -33,9 +33,13 @@ export function makeVista(acts) {
     face(facing !== null && facing < stops.length ? facing : null);
   }
 
-  // places：每一站的门口在屏幕上哪儿（0 到 1）；near：人走到圆心了，字可以出来了；day：天亮了几成
-  function place(places, near, day = 0) {
+  // places：每一站的门口在屏幕上哪儿（0 到 1）；near：人走到圆心了，字可以出来了；day：天亮了几成；
+  // said：还在放开头的特写，那句话淡出来几成。不在放就是 null
+  function place(places, near, day = 0, said = null) {
     $('vista').classList.toggle('near', near);
+    document.body.toggleAttribute('data-flying', !near); // 还没有字，画面上那层压暗就不要
+    $('vista').classList.toggle('prelude', said !== null);
+    $('motto').style.setProperty('--said', (said ?? 0).toFixed(3));
     document.body.style.setProperty('--day', day.toFixed(3)); // 天亮以后，画面上头那层压暗要让开
     const {innerWidth: width, innerHeight: height} = window;
     const across = places.filter(({seen}) => seen).map(({x}) => x * width).sort((a, b) => a - b); // prettier-ignore
@@ -123,7 +127,8 @@ export function makeVista(acts) {
     first.focus({preventScroll: true});
     $('vista').nextElementSibling.scrollIntoView({behavior: 'smooth'});
   });
-  // 按住往左右拖，转到下一站；点一下空的地方，回到正前方，还在路上就快步走到
+  $('skip').addEventListener('click', () => acts.hurry());
+  // 按住往左右拖，转到下一站；点一下空的地方，回到正前方，还在路上就快进
   let grab = null;
   $('vista').addEventListener('pointerdown', event => {
     grab = event.target.closest('button, a') ? null : event.clientX;

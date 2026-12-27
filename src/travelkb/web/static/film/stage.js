@@ -17,6 +17,7 @@ import {
   WebGLRenderTarget,
   WebGLRenderer,
 } from '../vendor/three.js';
+import {FocusPass} from './focus.js';
 import {HazePass} from './haze.js';
 import {makeLamps} from './lamps.js';
 import {paletteAt} from './palette.js';
@@ -159,6 +160,7 @@ export function makeStage(canvas) {
   const haze = new HazePass(shared, camera);
   const rays = new RaysPass();
   const smear = new SmearPass(camera, film.depthTexture);
+  const focus = new FocusPass(camera, film.depthTexture);
   const composer = new EffectComposer(renderer, spare),
     bloom = new UnrealBloomPass(new Vector2(4, 4), 0.1, 0.8, 1.1),
     grade = new ShaderPass(GRADE);
@@ -169,6 +171,7 @@ export function makeStage(canvas) {
   composer.addPass(haze);
   composer.addPass(rays);
   composer.addPass(smear);
+  composer.addPass(focus);
   composer.addPass(bloom);
   composer.addPass(grade);
 
@@ -185,6 +188,7 @@ export function makeStage(canvas) {
     bloom.highPassUniforms.uFiner.value = ratio * 2;
     haze.setSize(width * Math.min(real, 1.75), height * Math.min(real, 1.75));
     rays.setSize(width, height);
+    focus.setSize(width, height);
     mirrors.forEach(mirror => mirror.resize(width * real, height * real));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -204,7 +208,7 @@ export function makeStage(canvas) {
     shared.uPhase.value = 0.5;
     shared.uGaze.value = 0;
     shared.uPole.value.w = 0;
-    rays.enabled = smear.enabled = false;
+    rays.enabled = smear.enabled = focus.enabled = false;
     for (const name of ['sun', 'zenith', 'mid', 'horizon', 'glow', 'ambient', 'fog'])
       shared[`u${name[0].toUpperCase()}${name.slice(1)}`].value.copy(look[name]);
     shared.uNight.value = look.night;
@@ -281,6 +285,7 @@ export function makeStage(canvas) {
     haze,
     rays,
     smear,
+    focus,
     addMirror,
     stroke,
     scene,

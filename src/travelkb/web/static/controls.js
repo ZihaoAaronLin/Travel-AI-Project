@@ -11,8 +11,10 @@ export function setUpControls(player, vista, scene, locked) {
     board({key}) {
       if (locked() || scrollY > innerHeight / 2) return false;
       if (key === 'ArrowRight' || key === 'ArrowLeft') vista.step(STEP[key]);
-      else if (key === 'Escape') vista.face(null);
-      else return false;
+      else if (key === 'Escape') {
+        vista.face(null);
+        player?.visit.hurry(); // 还在路上，就跳过
+      } else return false;
     },
     hall(event, onButton) {
       if (STEP[event.key]) player.turn(STEP[event.key]);

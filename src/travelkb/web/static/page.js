@@ -321,7 +321,7 @@ function makeShow() {
     watch: event => step(event),
     tooSlow: () => fallBack('这台电脑放画面太吃力，先用时刻表。想看还可以点「回到画面」'),
     moon: ({x, y}) => almanac.place(x * innerWidth, y * innerHeight),
-    bays: (places, near, day) => vista.place(places, near, day),
+    bays: (...now) => vista.place(...now),
     lost: () => fallBack('显卡停了一下，先用时刻表。刷新页面可以回到画面'),
   });
   const tick = () => {

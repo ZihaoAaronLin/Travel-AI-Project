@@ -5,14 +5,17 @@
 // 怎么飞进来见 flight.js，天怎么亮见 dawn.js，先演什么后演什么见 visit.js。
 import {Color, Group, InstancedMesh, Matrix4, Mesh, Vector2, Vector3} from '../vendor/three.js';
 import {makeBanks} from './banks.js';
+import {STONE, makeBeam} from './beam.js';
 import {makeCity} from './city.js';
 import {plan, stand} from './colonnade.js';
 import {GLORY, dawnAt, wheel} from './dawn.js';
 import {DUSK, LANDING, flightAt} from './flight.js';
 import {FLOOR, OBELISK, column, crowd, crown, disc, obelisk, pier, post, posts, shapeOf} from './orders.js';
+import {STATUE, preludeAt} from './prelude.js';
 import {carveSaints} from './saints.js';
+import {loadStatue} from './statue.js';
 import {makeTravertine} from './travertine.js';
-import {mix, ramp, smooth} from './track.js';
+import {mix} from './track.js';
 import {makeVeil} from './veil.js';
 
 const CLOSE = 33; // 正对着一站时，凑近一点
@@ -24,7 +27,8 @@ const RAY = new Vector3(1, 0.62, 0.28); // 光芒的颜色
 export function makePiazza(stage) {
   const {scene, camera, shared} = stage;
   const root = new Group();
-  const stone = makeTravertine(shared);
+  const beam = makeBeam();
+  const stone = makeTravertine(shared, beam.uniforms);
   const banks = makeBanks(shared, [{city: 'Budapest', from: -150, to: -1080}], [BRIDGE]);
   const city = makeCity(shared);
   const veil = makeVeil(shared);
@@ -33,6 +37,14 @@ export function makePiazza(stage) {
   root.add(banks, city.points, new Mesh(disc(), stone.material), needle, ...veil.meshes);
   root.visible = false;
   scene.add(root);
+  let statue = null; // 特写里的那尊像。载不进来也不碍事，就不放特写
+  loadStatue(shared, beam.uniforms).then(
+    mesh => {
+      mesh.position.y = STATUE;
+      root.add((statue = mesh));
+    },
+    () => {},
+  );
 
   let made = plan([]);
   let built = null; // 柱子、檐部、栏杆、圣人像。站再怎么换，柱廊还是那座柱廊；站多到装不下，才重搭一座密一点的
@@ -60,12 +72,14 @@ export function makePiazza(stage) {
     built.group = new Group();
     built.group.add(built.round, built.rough, built.pier, built.rail);
     built.group.add(posts(made, shapes.post, row), ...crowd(made, saints, row));
+    built.group.traverse(one => one.layers.enable(STONE));
     root.add(built.group);
   }
 
   // 天色往某一刻的颜色靠过去几成
   const colours = look => Object.entries(look).map(([name, hex]) => [name, new Color(hex)]);
   const [glory, dusk] = [colours(GLORY), colours(DUSK)];
+  const black = [...dusk.map(([name]) => name), 'uGlow', 'uSun'].map(name => [name, new Color(0, 0, 0)]);
   function paint(look, share) {
     for (const [name, color] of look) (shared[name]?.value ?? stage.look[name]).lerp(color, share);
   }
@@ -95,38 +109,61 @@ export function makePiazza(stage) {
 
   // t：走进来第几秒；loose、power、cold：一条半径一个数，柱子错开几成、右手边那间的灯和冷光多亮；
   // turn：转头看哪边；near：凑近看几成；aside：离圆心偏了几米；dawn：天亮以后第几秒；
-  // change：原地换行程，换过来几成了；dt：离上一帧多久
-  function show(t, {loose, power, cold, turn = 0, near = 0, aside = 0, dawn = 0, change = 1, dt = 0}) {
+  // change：原地换行程，换过来几成了；dt：离上一帧多久；fade：画面还有几成是黑的
+  function show(
+    t,
+    {loose, power, cold, turn = 0, near = 0, aside = 0, dawn = 0, change = 1, dt = 0, fade = 0},
+  ) {
     root.visible = true;
-    const [now, air] = [dawnAt(dawn), flightAt(t)];
+    const [now, air] = [dawnAt(dawn), t < 0 ? preludeAt(t) : flightAt(t)];
     const landed = t >= LANDING;
+    const world = air.world ?? 1; // 外面的世界亮着几成。特写里全黑，只有那盏灯
     const turned = landed ? now.turned : air.sky; // 天转到哪了：落地那一刻是 0
     // 飞进来的时候是黄昏，太阳在身后；落地以后往天亮走，太阳在前头
     stage.setSky(landed ? now.altitude : air.altitude, landed ? 0 : Math.PI, t * 0.012 - turned * 3.2); // 时间快进，云也跟着飞
     shared.uPole.value.set(...now.axis, turned);
     shared.uMoonDir.value.set(...wheel([0, Math.sin(MOON), -Math.cos(MOON)], turned));
-    shared.uMoonlight.value.setRGB(0.8, 0.88, 1).multiplyScalar(now.moon);
+    shared.uMoonlight.value.setRGB(0.8, 0.88, 1).multiplyScalar(now.moon * world);
     shared.uMist.value = 0.0016 + 0.0016 * air.level; // 高处看下去要透，站到水边才有雾
-    shared.uGaze.value = 0.55 * now.moon; // 天上多撒一层细星
+    shared.uGaze.value = 0.55 * now.moon * world; // 天上多撒一层细星
     if (landed) shared.uSunDir.value.set(0, Math.sin(now.high), -Math.cos(now.high)); // 就在月亮升起来的地方
     stone.shine(now.line, now.sun);
-    stone.blush(landed ? 0 : air.dusk);
+    stone.blush(landed ? 0 : air.dusk, world);
     paint(glory, now.glory);
     paint(dusk, landed ? 0 : air.dusk);
-    stage.grade.uFade.value = 1 - smooth(ramp(t, 0, 1.2));
+    paint(black, 1 - world);
+    stage.stars.drift.uAmount.value = world;
+    stage.grade.uFade.value = fade;
     stage.grade.uShake.value = 0;
     stage.grade.uExposure.value = landed ? now.exposure : air.exposure;
     arrange(loose);
     // 天亮以后，堵死的那几间是背着光的一块黑，不用再打冷光；灯也不如夜里显眼了
     stone.light(made, power.map(one => one * mix(1, 0.55, now.day)), cold.map(one => one * (1 - now.day))); // prettier-ignore
-    veil.show(change, now.sun);
-    city.evening.value = landed ? 1 - now.day * 1.6 : air.evening; // 天黑一片一片地亮，天亮一片一片地灭
+    veil.show(change * world, now.sun);
+    city.evening.value = landed ? 1 - now.day * 1.6 : air.evening * world; // 天黑一片一片地亮，天亮一片一片地灭
     shared.uLanternCol.value.setRGB(0, 0, 0); // 别的幕里的河灯、碎银，都不在这儿
     stage.stars.show(false);
     stage.water.near.value = 15 * air.level; // 脚跟前的水静下来，字才看得清
     fly(air, turn, near, aside, 3 * now.day);
     stage.smear.follow(air.rush, dt);
+    light(air);
     shine(t, now.sun * 0.55);
+    if (t < 0 && fade > 0.99) rehearse();
+  }
+
+  // 雕像、影子、景深、动态模糊，头一次用到都要顿一下。趁开头这几帧全黑，先空跑一遍，切到那个镜头时就不卡了
+  function rehearse() {
+    statue.visible = true;
+    beam.cast(stage.renderer, scene);
+    for (const pass of [stage.smear, stage.focus, stage.rays]) pass.enabled = true; // 强弱都还是零，画面不变
+  }
+  // 特写里那盏会走的灯，和微距镜头的浅景深
+  function light({lamp, focus, statue: near}) {
+    if (statue) statue.visible = Boolean(near);
+    if (!lamp) return beam.off();
+    beam.aim(lamp);
+    if (lamp.color[0] > 0) beam.cast(stage.renderer, scene);
+    stage.focus.aim(focus.far, focus.open);
   }
 
   const [spot, look] = [new Vector3(), new Vector3()];
@@ -157,5 +194,6 @@ export function makePiazza(stage) {
     if (root.visible) camera.clearViewOffset();
     root.visible = false;
   }
-  return {load, show, hide, places, plan: () => made, place: stage.places.river, WALK: LANDING};
+  const ready = () => statue !== null;
+  return {ready, load, show, hide, places, plan: () => made, place: stage.places.river, WALK: LANDING};
 }

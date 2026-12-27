@@ -201,6 +201,24 @@ export function makeSound(ctx, piano = new Map()) {
       air(at, {len: 4.8, gain: 0.09, from: 140, to: 1100, q: 0.7, attack: 0.62});
       roll('G#5 D#6 B5 G#6 D#6', at + 0.6, {gap: 0.8, loud: 0.24, hold: 6, wet: 0.74});
     },
+    // 黑场特写：一个镜头一个低音，踩着踏板，余响拖得很长。低音往上走，停在一个没完的和弦上，留给落地那一下去收
+    dark(at) {
+      air(at, {len: 3, gain: 0.07, from: 50, to: 130, q: 0.7, kind: 'lowpass', attack: 0.4});
+      roll('G#1 G#2', at, {gap: 0.02, loud: 0.34, hold: 3.4, wet: 0.7});
+    },
+    fold: at => roll('B1 F#2', at, {gap: 0.02, loud: 0.3, hold: 1.8, wet: 0.7}),
+    hand: at => roll('D#2 A#3', at, {gap: 0.02, loud: 0.3, hold: 1.8, wet: 0.7}),
+    face: at => roll('G#1 D#3 B3 D#4', at, {gap: 0.24, loud: 0.3, hold: 3.6, wet: 0.7}),
+    // 灯滑过那一圈字，金的字一个一个闪一下
+    word(at) {
+      roll('F#2 A#3 C#4', at, {gap: 0.05, loud: 0.3, hold: 3.6, wet: 0.7});
+      roll('C#6 F#6 A#5 C#6', at + 0.6, {gap: 0.38, loud: 0.17, hold: 3, wet: 0.85});
+    },
+    // 一下拉开：风从低往高扫，手也一路滚上去
+    lift(at) {
+      air(at, {len: 2.2, gain: 0.2, from: 120, to: 2400, q: 0.7, attack: 0.6});
+      roll('D#2 D#3 A#3 D#4 A#4 D#5 A#5 D#6 D#7', at + 0.1, {gap: 0.13, loud: 0.26, swell: 0.018, hold: 3.2});
+    },
     rest(at) {
       roll('G#2 D#3 B3 D#4 G#4', at, {gap: 0.09, loud: 0.42, hold: 5});
     },
