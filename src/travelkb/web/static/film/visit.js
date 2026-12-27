@@ -5,6 +5,7 @@ import {clamp, mix, ramp, smooth} from './track.js';
 
 const LAMP = {open: 1, twin: 0.7, mist: 0.36}; // 进得去的灯全亮；同名没选的半亮；说不准的只有一点光；其余是黑的
 const TURN = 3.2; // 转身多快
+const PLUNGE = 1.7; // 第几秒开始俯冲
 const GAZE = 2.6; // 走到圆心以后，在月下站几秒，天才开始亮
 
 // piazza：布景；play：放声音；on：把每一站在屏幕上的位置告诉页面
@@ -13,7 +14,8 @@ export function makeVisit(piazza, play, on) {
   let t = 0; // 走进来第几秒
   let haste = 1; // 点一下就快步走到
   let told = 0; // 收回去几间，声音放过几下
-  let rung = false; // 收拢的那一下响过没有
+  let heard = 0; // 进来的路上该响的，响到第几个了
+  let lapse = 0; // 时间快进的时候，水比平时多流了几秒
   let dawn = 0; // 天开始亮以后第几秒。换行程不会倒回去，走开了再回来已经是早晨
   let facing = null; // 正对着哪一站，null 是正前方
   const eye = {turn: 0, spin: 0, near: 0, push: 0, aside: 0};
@@ -29,11 +31,12 @@ export function makeVisit(piazza, play, on) {
     piazza.load(stops);
     const same = now.loose.length === piazza.plan().lines.length; // 站多到柱廊重搭过，就对不上号了
     was = from === 'here' && same ? now : null;
-    [facing, haste, told, rung] = [null, 1, 0, from === 'here'];
+    [facing, haste, told] = [null, 1, 0];
+    heard = {far: 0, near: 1, here: 2}[from];
     if (from !== 'here') Object.assign(eye, {turn: 0, spin: 0, near: 0, push: 0, aside: 0});
     if (from === 'far') dawn = 0;
     if (from === 'near' && dawn > 0) dawn = LASTS;
-    if (!was) t = {far: 0, near: piazza.WALK - 2.2, here: piazza.WALK}[from];
+    if (!was) t = {far: 0, near: piazza.WALK - 2.4, here: piazza.WALK}[from];
     since = t;
   }
 
@@ -75,6 +78,8 @@ export function makeVisit(piazza, play, on) {
   // moved：鼠标这一帧横着挪了多少。手一动，人就偏开一两步，柱子跟着散；手停下，又站回圆心，柱子收拢
   function show(dt, moved) {
     t += dt * haste;
+    if (t >= piazza.WALK) haste = 1;
+    lapse += dt * 2.4 * hurried();
     const goal = facing === null ? 0 : piazza.plan().bays[facing].at;
     eye.spin += ((goal - eye.turn) * TURN * TURN - eye.spin * 2 * TURN) * dt; // 有惯性地转过去，不冲过头
     eye.turn += eye.spin * dt;
@@ -84,15 +89,21 @@ export function makeVisit(piazza, play, on) {
     daybreak(dt);
     now = look();
     const change = was ? smooth(ramp(t, since, since + 1.4)) : 1;
-    piazza.show(t, {...now, ...eye, dawn, change});
+    piazza.show(t, {...now, ...eye, dawn, change, dt, lapse});
     ring();
     on.bays?.(piazza.places(), t >= piazza.WALK - 0.5, smooth(ramp(dawn, SPARK - 4, SPARK + 2)));
   }
 
-  // 收拢的那一刻响一个和弦；收回去一间，响一声
+  // 现在时间走得有多急：飞进来的一路上，和天亮的那十几秒里
+  function hurried() {
+    if (t < piazza.WALK) return 1 - smooth(ramp(t, piazza.WALK - 1.2, piazza.WALK));
+    return smooth(ramp(dawn, 0, 1.5)) * (1 - smooth(ramp(dawn, LASTS - 5, LASTS - 1)));
+  }
+
+  // 俯冲时一阵风，四排收拢时一个和弦；收回去一间，响一声
   function ring() {
-    if (!rung && t > piazza.WALK - 0.9) play('rest');
-    rung ||= t > piazza.WALK - 0.9;
+    const cues = [[PLUNGE, 'leap'], [piazza.WALK - 0.9, 'rest']]; // prettier-ignore
+    if (heard < cues.length && t > cues[heard][0]) play(cues[heard++][1]);
     const back = (line, n) => was?.loose[n] > 0 && kindAt(line) !== 'shut' && t > slides(line, n) + 1.2;
     const count = piazza.plan().lines.filter(back).length;
     if (count > told) play('open');
@@ -107,6 +118,7 @@ export function makeVisit(piazza, play, on) {
   return {
     ...{open, show},
     face: i => (facing = i),
+    lapse: () => lapse,
     hurry: () => (haste = t < piazza.WALK ? 4 : 1),
   };
 }

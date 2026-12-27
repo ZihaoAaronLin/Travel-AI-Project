@@ -485,7 +485,7 @@ export function makePlayer(canvas, curtain, on) {
 
   function drawPiazza(dt) {
     visit.show(dt, S.pointer.x - S.touched.x);
-    stage.render(S.clock, piazza.place);
+    stage.render(S.clock + visit.lapse(), piazza.place);
   }
 
   const DRAW = {landing: drawLanding, film: drawFilm, hall: drawHall, works: drawWorks, piazza: drawPiazza};

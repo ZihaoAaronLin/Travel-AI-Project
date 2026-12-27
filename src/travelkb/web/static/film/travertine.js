@@ -1,8 +1,9 @@
 // 柱廊的石头：洞石。冷的是天光，暖的是灯。灯藏在柱脚前面，只有进得去的那几站亮着，见 piazza.js。
-import {DataTexture, RGBAFormat, ShaderMaterial, UnsignedByteType} from '../vendor/three.js';
+import {DataTexture, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector3} from '../vendor/three.js';
 import {COMMON} from './glsl.js';
 
 const WIDE = 128; // 一臂最多记几个柱间的灯
+const [SILVER, ROSE] = [new Vector3(0.72, 0.86, 1.14), new Vector3(1.24, 0.93, 0.88)];
 
 export function makeTravertine(shared) {
   const lit = new DataTexture(new Uint8Array(WIDE * 2 * 4), WIDE, 2, RGBAFormat, UnsignedByteType);
@@ -12,6 +13,7 @@ export function makeTravertine(shared) {
     uBay: {value: 0.1}, // 一个柱间多宽（弧度）
     uLine: {value: 60}, // 晨光滑到多高（米），这条线以上照得到
     uFirst: {value: 0}, // 晨光多强
+    uKey: {value: new Vector3()}, // 天光什么颜色：夜里是银的，黄昏染一点晚霞
   };
   const material = new ShaderMaterial({uniforms: {...shared, ...own}, vertexShader: VERTEX, fragmentShader: FRAGMENT}); // prettier-ignore
 
@@ -32,7 +34,10 @@ export function makeTravertine(shared) {
     own.uLine.value = line;
     own.uFirst.value = strong;
   }
-  return {material, light, shine};
+  // dusk：黄昏还剩几成。人朝东飞，晚霞在背后，正好照在两臂朝里的这一面
+  const blush = dusk => own.uKey.value.lerpVectors(SILVER, ROSE, dusk);
+  blush(0);
+  return {material, light, shine, blush};
 }
 
 const VERTEX = `
@@ -61,6 +66,7 @@ const FRAGMENT = `
     ${COMMON}
     uniform sampler2D uLit;
     uniform float uGate, uBay, uMirror, uLine, uFirst;
+    uniform vec3 uKey;
     varying vec3 vWorld, vN;
     varying vec2 vStone; // 挡住了几成天光；是哪一块石头
 
@@ -133,7 +139,7 @@ const FRAGMENT = `
       vec3 own = vStone.y < -.5 ? vec3(.34, .22, .10)
         : stone(N) * mix(.40, 1., smoothstep(-.1, .5, vWorld.y));
       if (r < 4.) own = mix(own * 1.3, vec3(.95, .66, .26), inlay(r));
-      vec3 silver = vec3(.72, .86, 1.14), key = normalize(vec3(-.74, .46, .48));
+      vec3 silver = uKey, key = normalize(vec3(-.74, .46, .48));
       float roofed = smoothstep(60.5, 64., r) * step(vWorld.y, 14.4) * step(r, 90.); // 檐下，天光照不进来
       float sky = open * mix(1., .30, roofed);
       float shape = max(dot(N, key), 0.);

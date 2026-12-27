@@ -22,6 +22,7 @@ import {makeLamps} from './lamps.js';
 import {paletteAt} from './palette.js';
 import {RaysPass} from './rays.js';
 import {makeSky} from './sky.js';
+import {SmearPass} from './smear.js';
 import {makeStars} from './stars.js';
 import {makeWater} from './water.js';
 
@@ -157,6 +158,7 @@ export function makeStage(canvas) {
   const spare = new WebGLRenderTarget(4, 4, {type: HalfFloatType, depthBuffer: false});
   const haze = new HazePass(shared, camera);
   const rays = new RaysPass();
+  const smear = new SmearPass(camera, film.depthTexture);
   const composer = new EffectComposer(renderer, spare),
     bloom = new UnrealBloomPass(new Vector2(4, 4), 0.1, 0.8, 1.1),
     grade = new ShaderPass(GRADE);
@@ -166,6 +168,7 @@ export function makeStage(canvas) {
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(haze);
   composer.addPass(rays);
+  composer.addPass(smear);
   composer.addPass(bloom);
   composer.addPass(grade);
 
@@ -201,7 +204,7 @@ export function makeStage(canvas) {
     shared.uPhase.value = 0.5;
     shared.uGaze.value = 0;
     shared.uPole.value.w = 0;
-    rays.enabled = false;
+    rays.enabled = smear.enabled = false;
     for (const name of ['sun', 'zenith', 'mid', 'horizon', 'glow', 'ambient', 'fog'])
       shared[`u${name[0].toUpperCase()}${name.slice(1)}`].value.copy(look[name]);
     shared.uNight.value = look.night;
@@ -277,6 +280,7 @@ export function makeStage(canvas) {
     places: PLACES,
     haze,
     rays,
+    smear,
     addMirror,
     stroke,
     scene,

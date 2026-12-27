@@ -163,12 +163,26 @@ def test_one_chord_as_the_columns_close_up(visit):
     # 走到圆心响一声就够。原地换一份行程，人没动，不响
     [walked] = visit("open", start="far", look=[7])
     [stayed] = visit("open", start="here", look=[1])
-    assert (walked["played"], stayed["played"]) == (["rest"], [])
+    assert (walked["played"], stayed["played"]) == (
+        ["leap", "rest"],
+        [],
+    )  # 俯冲一阵风，收拢一个和弦
 
 
 def test_hurrying_gets_you_there_sooner(visit):
-    [now] = visit("open", start="far", steps=[[0.5, "hurry", None]], look=[2])
-    assert now["t"] > 5.2
+    soon, later = visit("open", start="far", steps=[[0.5, "hurry", None]], look=[2, 3])
+    assert soon["t"] > 5.2
+    assert later["t"] - soon["t"] == pytest.approx(1)  # 到了就恢复平常的快慢
+
+
+def test_time_runs_fast_only_while_the_sky_is_turning(visit):
+    # 移动延时：飞进来和天亮的时候，水也跟着快；站定了就是平常的水
+    times = [1, 2, 6.5, 7.5, 12, 13, 60, 61]
+    ahead = [now["lapse"] for now in visit("open", start="far", look=times)]
+    flying, standing, turning, morning = [b - a for a, b in itertools.batched(ahead, 2)]
+
+    assert min(flying, turning) > 1
+    assert standing == morning == 0
 
 
 def test_turning_faces_the_stop_without_swinging_past_it(visit):
@@ -219,4 +233,4 @@ def test_daylight_does_not_open_any_door(visit):
 
 def test_the_sunrise_is_heard_once(visit):
     [morning] = visit("open", start="far", look=[60])
-    assert morning["played"] == ["rest", "finale"]  # 月下是小调，日出是大调
+    assert morning["played"] == ["leap", "rest", "finale"]  # 月下是小调，日出是大调
