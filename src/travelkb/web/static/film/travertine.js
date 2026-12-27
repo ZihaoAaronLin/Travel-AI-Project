@@ -169,7 +169,8 @@ const FRAGMENT = `
         float side = vWorld.x < 0. ? -1. : 1., reach = smoothstep(uLine - 1.6, uLine + .5, vWorld.y);
         vec3 sun = normalize(vec3(-side * .44, .10, -.90));
         float edge = max(dot(N, sun) + .10, 0.) / 1.10;
-        c += own * vec3(1., .55, .20) * uFirst * reach * open
+        float polish = disc ? mix(.22, 1., gold) : 1.; // 圆盘的石头是深的，晨光里只亮金线和字
+        c += own * vec3(1., .55, .20) * uFirst * reach * open * polish
           * (edge * edge * 16. + edge * 3. + grazing(N, -d, 4.) * 1.4);
         if (vStone.y < -.5) c += vec3(1., .62, .22) * uFirst * reach * 3.; // 方尖碑顶上的铜十字架，第一个亮
       }
