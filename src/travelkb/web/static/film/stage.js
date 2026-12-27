@@ -13,12 +13,14 @@ import {
   UnrealBloomPass,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderTarget,
   WebGLRenderer,
 } from '../vendor/three.js';
 import {HazePass} from './haze.js';
 import {makeLamps} from './lamps.js';
 import {paletteAt} from './palette.js';
+import {RaysPass} from './rays.js';
 import {makeSky} from './sky.js';
 import {makeStars} from './stars.js';
 import {makeWater} from './water.js';
@@ -135,6 +137,7 @@ export function makeStage(canvas) {
     uPhase: value(0.5), // 月相：0 新月，0.5 满月。平时都是满月，翻月历时才变
     uGaze: value(0), // 抬头看天抬起来几成：天上多出细星和一道淡淡的银河
     uMist: value(0.004),
+    uPole: value(new Vector4(0, 1, 0, 0)), // 满天的星绕哪根轴、转了多少。平时不转
     ...makeLamps(),
   };
   const sky = makeSky(shared),
@@ -153,6 +156,7 @@ export function makeStage(canvas) {
   film.depthTexture = new DepthTexture(4, 4); // 体积雾要知道每个像素有多远
   const spare = new WebGLRenderTarget(4, 4, {type: HalfFloatType, depthBuffer: false});
   const haze = new HazePass(shared, camera);
+  const rays = new RaysPass();
   const composer = new EffectComposer(renderer, spare),
     bloom = new UnrealBloomPass(new Vector2(4, 4), 0.1, 0.8, 1.1),
     grade = new ShaderPass(GRADE);
@@ -161,6 +165,7 @@ export function makeStage(canvas) {
   bloom.materialHighPassFilter.fragmentShader = `uniform float uFiner;${BRIGHT}`;
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(haze);
+  composer.addPass(rays);
   composer.addPass(bloom);
   composer.addPass(grade);
 
@@ -176,6 +181,7 @@ export function makeStage(canvas) {
     bloom.setSize(width, height); // 大小固定，光晕在哪台机器上都一样宽
     bloom.highPassUniforms.uFiner.value = ratio * 2;
     haze.setSize(width * Math.min(real, 1.75), height * Math.min(real, 1.75));
+    rays.setSize(width, height);
     mirrors.forEach(mirror => mirror.resize(width * real, height * real));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -194,6 +200,8 @@ export function makeStage(canvas) {
     water.near.value = 0;
     shared.uPhase.value = 0.5;
     shared.uGaze.value = 0;
+    shared.uPole.value.w = 0;
+    rays.enabled = false;
     for (const name of ['sun', 'zenith', 'mid', 'horizon', 'glow', 'ambient', 'fog'])
       shared[`u${name[0].toUpperCase()}${name.slice(1)}`].value.copy(look[name]);
     shared.uNight.value = look.night;
@@ -268,6 +276,7 @@ export function makeStage(canvas) {
     renderer,
     places: PLACES,
     haze,
+    rays,
     addMirror,
     stroke,
     scene,

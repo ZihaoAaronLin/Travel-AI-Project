@@ -33,9 +33,10 @@ export function makeVista(acts) {
     face(facing !== null && facing < stops.length ? facing : null);
   }
 
-  // places：每一站的门口在屏幕上哪儿（0 到 1）；near：人走到圆心了，字可以出来了
-  function place(places, near) {
+  // places：每一站的门口在屏幕上哪儿（0 到 1）；near：人走到圆心了，字可以出来了；day：天亮了几成
+  function place(places, near, day = 0) {
     $('vista').classList.toggle('near', near);
+    document.body.style.setProperty('--day', day.toFixed(3)); // 天亮以后，画面上头那层压暗要让开
     const {innerWidth: width, innerHeight: height} = window;
     const across = places.filter(({seen}) => seen).map(({x}) => x * width).sort((a, b) => a - b); // prettier-ignore
     const apart = Math.min(...across.slice(1).map((x, i) => x - across[i]), 200); // 挨得最近的两站隔多远

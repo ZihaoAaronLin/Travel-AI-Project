@@ -7,15 +7,16 @@ export class Carving {
     this.position = [];
     this.normal = [];
     this.stone = [];
+    this.kind = 0; // 是哪一块石头；-1 是铜
   }
 
   // 三个或四个角，逆时针；n 是每个角的朝向，只给一个就是平的
-  face(points, n, open = 1, block = 0) {
+  face(points, n, open = 1) {
     const order = points.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2];
     for (const i of order) {
       this.position.push(...points[i]);
       this.normal.push(...(Array.isArray(n[0]) ? n[i] : n));
-      this.stone.push(Array.isArray(open) ? open[i] : open, block);
+      this.stone.push(Array.isArray(open) ? open[i] : open, this.kind);
     }
     return this;
   }

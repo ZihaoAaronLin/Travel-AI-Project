@@ -48,8 +48,14 @@ function driftMaterial(shared) {
     ${COMMON}
     attribute vec4 aSeed;
     uniform float uScale, uClock, uAmount, uMirror, uPhase;
+    uniform vec4 uPole;
     varying vec3 vColor;
     varying float vSoft;
+    // 一夜快进的时候，满天的星绕着天轴转
+    vec3 wheel(vec3 d) {
+      float c = cos(uPole.w), s = sin(uPole.w);
+      return d * c + cross(uPole.xyz, d) * s + uPole.xyz * dot(uPole.xyz, d) * (1. - c);
+    }
     vec2 flow(vec2 p) {
       float e = .02;
       float a = fbm(p + vec2(0., e)) - fbm(p - vec2(0., e)), b = fbm(p + vec2(e, 0.))
@@ -63,7 +69,7 @@ function driftMaterial(shared) {
       // 沿气流漂：一生只走一小段，走完在原处重新亮起来
       around += v.x * (life - .5) * .62;
       height += v.y * (life - .5) * .34;
-      vec3 d = vec3(cos(around) * cos(height), sin(height), sin(around) * cos(height));
+      vec3 d = wheel(vec3(cos(around) * cos(height), sin(height), sin(around) * cos(height)));
       vec4 p = viewMatrix * vec4(cameraPosition + d * 1900., 1.);
       gl_Position = projectionMatrix * p;
       bool behind = uMoonlight.b > 0. && dot(d, uMoonDir) > .9994; // 月亮挡着的地方没有星星，哪怕是暗的那半边

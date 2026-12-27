@@ -188,3 +188,40 @@ export function disc() {
   const ring = (r, y0, y1) => [[[r, y0], [r, y1]], [[r, y1], [0, y1]]]; // prettier-ignore
   return new Carving().turn([...ring(3.6, -2, 0.1), ...ring(2.9, 0.1, 0.2), ...ring(2.2, 0.2, 0.3)], circle(72)).geometry(); // prettier-ignore
 }
+
+// ---- 方尖碑。照圣彼得广场那一根：碑身 25.36 米，底座 8.25 米，连十字架将近 40 米 ----
+
+export const OBELISK = {far: 176, top: 40}; // 立在离圆心多远的江心；尖顶多高
+// 横截面是方的，四个角倒圆：朝着光的那条棱才勾得出金边
+const [FLAT, BEND] = [0.86, 4]; // 平的部分占几成；一个角分几段转过去
+const needle = [0, 1, 2, 3].flatMap(k => {
+  const point = (u, v, turn) => {
+    const [c, s] = [Math.cos((k * Math.PI) / 2), Math.sin((k * Math.PI) / 2)];
+    const [nx, nz] = [Math.sin(turn), Math.cos(turn)];
+    return {x: u * c + v * s, z: v * c - u * s, nx: nx * c + nz * s, nz: nz * c - nx * s};
+  };
+  const corner = i => {
+    const turn = (i / BEND) * (Math.PI / 2);
+    return point(FLAT + (1 - FLAT) * Math.sin(turn), FLAT + (1 - FLAT) * Math.cos(turn), turn);
+  };
+  const bends = Array.from({length: BEND}, (_, i) => [corner(i), corner(i + 1)]);
+  return [[point(-FLAT, 1, 0), point(FLAT, 1, 0)], ...bends];
+});
+export function obelisk() {
+  const c = new Carving();
+  const steps = [[[5.6, -3], [5.6, 0.5]], [[5.6, 0.5], [4.9, 0.5]], [[4.9, 0.5], [4.9, 1.0]], [[4.9, 1.0], [2.7, 1.0]]]; // prettier-ignore
+  const base = [
+    [[2.7, 1.0], [2.7, 1.6]],
+    [[2.7, 1.6], [2.45, 1.8], [2.35, 2.1]],
+    [[2.2, 2.1], [2.2, 6.2]],
+    [[2.25, 6.2], [2.5, 6.4], [2.75, 6.6]],
+    [[2.75, 6.6], [2.75, 6.95]],
+    [[2.75, 6.95], [1.9, 7.05]],
+    [[1.9, 7.05], [1.9, 9.25]],
+  ]; // prettier-ignore
+  c.turn([...steps, ...base, [[1.42, 9.25], [0.93, 32.2]], [[0.93, 32.2], [0.04, 34.6]]], needle); // prettier-ignore
+  c.kind = -1; // 顶上是铜的：几座小山托着一颗星，再上面是十字架
+  c.turn([[[0.1, 34.2], [0.42, 34.7], [0.36, 35.2], [0.1, 35.7]], [[0.1, 35.6], [0.1, 40]]], circle(10)); // prettier-ignore
+  c.block(0, 38.3, 0, 1.7, 0.22, 0.2);
+  return c.geometry();
+}

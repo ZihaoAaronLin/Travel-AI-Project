@@ -1,4 +1,4 @@
-"""柱廊里演什么：走到圆心、转身、改好以后柱子滑回去。
+"""柱廊里演什么：走到圆心、转身、改好以后柱子滑回去，和天亮。
 
 全部只看「进来第几秒」，单独拿出来跑：布景换成一个假的，只记下每一帧要它画成什么样。
 亮灯、归位说的都是结论，所以要钉死：进不去的不许亮灯，说不准的不许全亮，改好了的才归位。
@@ -20,6 +20,7 @@ ASK = """
 import {columns, plan} from './colonnade.js';
 import {makeVisit} from './visit.js';
 const [stops, from, steps, look] = JSON.parse(process.argv[2]);
+const again = {reopen: how => visit.open(stops, how)}; // 换一份行程，或者走开了再回来
 let made, last, near;
 const played = [];
 const piazza = {
@@ -39,14 +40,14 @@ for (let frame = 0; wanted.length; frame++) {
   while (todo.length && now >= todo[0][0]) {
     const [, what, value] = todo.shift();
     if (what === 'move') moved = value;
-    else visit[what](value);
+    else (again[what] ?? visit[what])(value);
   }
   visit.show(1 / 60, moved);
   if (now < wanted[0]) continue;
   wanted.shift();
   const at = made.bays.map(({at}) => at);
   const astray = columns(made, last.order).filter(({angle, home}) => Math.abs(angle - home) > 1e-9);
-  seen.push({...last, at, near_: near, astray: astray.length, played: played.length});
+  seen.push({...last, at, near_: near, astray: astray.length, played: [...played]});
 }
 console.log(JSON.stringify(seen));
 """
@@ -55,7 +56,7 @@ console.log(JSON.stringify(seen));
 @pytest.fixture(scope="module")
 def visit(tmp_path_factory):
     folder = tmp_path_factory.mktemp("visit")
-    for name in ("visit.js", "colonnade.js", "track.js"):
+    for name in ("visit.js", "colonnade.js", "dawn.js", "track.js"):
         shutil.copy(FILM / name, folder)
     (folder / "package.json").write_text('{"type": "module"}')
     (folder / "ask.js").write_text(ASK)
@@ -117,7 +118,7 @@ def test_mended_stops_open_one_after_another(visit):
     ]
 
     assert done[1] - done[0] > 0.4
-    assert seen[-1]["played"] == 2  # 开一间响一声
+    assert seen[-1]["played"] == ["open", "open"]  # 开一间响一声
 
 
 def test_you_arrive_before_the_names_come_out(visit):
@@ -128,9 +129,9 @@ def test_you_arrive_before_the_names_come_out(visit):
 
 def test_one_chord_as_the_columns_close_up(visit):
     # 走到圆心响一声就够。原地换一份行程，人没动，不响
-    [walked] = visit("open", start="far", look=[9])
-    [stayed] = visit("open", start="here", look=[9])
-    assert (walked["played"], stayed["played"]) == (1, 0)
+    [walked] = visit("open", start="far", look=[7])
+    [stayed] = visit("open", start="here", look=[1])
+    assert (walked["played"], stayed["played"]) == (["rest"], [])
 
 
 def test_hurrying_gets_you_there_sooner(visit):
@@ -152,3 +153,38 @@ def test_a_moving_hand_scatters_the_columns_and_a_still_one_gathers_them(visit):
 
     assert moving["aside"] > 1  # 手在动：人偏开几步，柱子散开
     assert abs(still["aside"]) < 0.01  # 停下来就回到圆心，四排收成一排
+
+
+# ---- 天亮 ----
+
+
+def test_day_breaks_only_after_you_have_arrived(visit):
+    # 走过来的一路都在月下；到了点位、字也看过一眼，天才开始亮
+    walking, arrived, morning = visit("open", start="far", look=[5.2, 6.5, 40])
+    assert (walking["dawn"], arrived["dawn"]) == (0, 0)
+    assert morning["dawn"] > 17
+
+
+def test_changing_the_trip_does_not_turn_the_clock_back(visit):
+    before, after = visit("open", start="far", steps=[[20, "reopen", "here"]], look=[19.9, 20.1])
+    assert after["dawn"] >= before["dawn"] > 0
+
+
+def test_coming_back_later_it_is_already_morning(visit):
+    # 看过一次日出，再回来就是早晨，不用再等一夜
+    [again] = visit("open", start="far", steps=[[40, "reopen", "near"]], look=[40.1])
+    assert again["dawn"] > 17
+
+
+def test_daylight_does_not_open_any_door(visit):
+    # 天亮了，堵死的还是堵死的，说不准的还是说不准
+    [morning] = visit("open", "shut", "mist", "ghost", start="far", look=[40])
+    lit = dict(zip(["open", "shut", "mist", "ghost"], morning["power"], strict=True))
+
+    assert lit["shut"] == lit["ghost"] == 0 < lit["mist"] < lit["open"]
+    assert morning["astray"] == 3
+
+
+def test_the_sunrise_is_heard_once(visit):
+    [morning] = visit("open", start="far", look=[60])
+    assert morning["played"] == ["rest", "finale"]  # 月下是小调，日出是大调

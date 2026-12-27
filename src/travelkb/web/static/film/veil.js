@@ -11,7 +11,8 @@ export function makeVeil(shared) {
     mesh.geometry.dispose();
     mesh.geometry = veils(plan);
   }
-  return {mesh, hang, power: mesh.material.uniforms.uPower};
+  const {uPower: power, uDay: day} = mesh.material.uniforms;
+  return {mesh, hang, power, day}; // power：雾里的灯多亮；day：天亮了几成
 }
 
 function veils({bays, bay}) {
@@ -22,7 +23,7 @@ function veils({bays, bay}) {
 }
 function veilMaterial(shared) {
   return new ShaderMaterial({
-    uniforms: {...shared, uPower: {value: 0}},
+    uniforms: {...shared, uPower: {value: 0}, uDay: {value: 0}},
     transparent: true,
     depthWrite: false,
     vertexShader: `
@@ -34,18 +35,22 @@ function veilMaterial(shared) {
   `,
     fragmentShader: `
     ${COMMON}
-    uniform float uPower, uMirror;
+    uniform float uPower, uMirror, uDay;
     varying vec3 vWorld;
     void main() {
       if (uMirror > .5 && vWorld.y < 0.) discard;
       float r = length(vWorld.xz);
       vec2 p = vec2(atan(vWorld.x, -vWorld.z) * r, vWorld.y);
       float drift = fbm(p * vec2(.32, .22) + vec2(uTime * .05 + r * 3.1, -uTime * .035)); // 慢慢往上翻
+      float wisp = fbm(p * vec2(1.3, .55) + vec2(r * 2.3 - uTime * .07, -uTime * .10)); // 一缕一缕的
       float high = vWorld.y - ${FLOOR.toFixed(1)};
       float thick = smoothstep(.18, .62, drift) * smoothstep(11.6, 3., high) * .62;
       vec3 c = uMoonlight * vec3(.10, .13, .19)
         + vec3(1., .72, .44) * uPower * 1.1 / (1. + high * high * .06);
-      gl_FragColor = vec4(c, thick);
+      // 天亮了，雾自己是亮的：一片冷冷的奶白，挡在金色的天前面，后面什么也看不清
+      c = mix(c, vec3(.52, .53, .60) * (.10 + .55 * drift + .85 * wisp), uDay);
+      gl_FragColor = vec4(c, mix(thick, (.35 + .5 * thick) * smoothstep(.12, .55, wisp + .12), uDay)
+        * smoothstep(12.2, 8., high));
     }
   `,
   });

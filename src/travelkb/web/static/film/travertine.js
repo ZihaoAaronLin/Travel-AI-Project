@@ -10,6 +10,8 @@ export function makeTravertine(shared) {
     uLit: {value: lit}, // 每个柱间的灯多亮：红色那一格记暖的，绿色那一格记冷的。两行：左臂、右臂
     uGate: {value: 0.1}, // 两臂从多偏的地方开始
     uBay: {value: 0.1}, // 一个柱间多宽（弧度）
+    uLine: {value: 60}, // 晨光滑到多高（米），这条线以上照得到
+    uFirst: {value: 0}, // 晨光多强
   };
   const material = new ShaderMaterial({uniforms: {...shared, ...own}, vertexShader: VERTEX, fragmentShader: FRAGMENT}); // prettier-ignore
 
@@ -25,7 +27,12 @@ export function makeTravertine(shared) {
     }
     lit.needsUpdate = true;
   }
-  return {material, light};
+  // line：晨光滑到多高；strong：多强
+  function shine(line, strong) {
+    own.uLine.value = line;
+    own.uFirst.value = strong;
+  }
+  return {material, light, shine};
 }
 
 const VERTEX = `
@@ -42,6 +49,8 @@ const VERTEX = `
         dot(instanceMatrix[2], instanceMatrix[2]));
       vN = normalize(mat3(instanceMatrix) * (normal / size));
       vStone.y += fract(instanceMatrix[3].x * .731 + instanceMatrix[3].z * .417) * 40.;
+    #else
+      p = modelMatrix * p;
     #endif
       vWorld = p.xyz;
       gl_Position = projectionMatrix * viewMatrix * p;
@@ -51,7 +60,7 @@ const VERTEX = `
 const FRAGMENT = `
     ${COMMON}
     uniform sampler2D uLit;
-    uniform float uGate, uBay, uMirror;
+    uniform float uGate, uBay, uMirror, uLine, uFirst;
     varying vec3 vWorld, vN;
     varying vec2 vStone; // 挡住了几成天光；是哪一块石头
 
@@ -120,18 +129,30 @@ const FRAGMENT = `
       float l = length(d), r = length(vWorld.xz);
       float open = clamp(vStone.x, 0., 1.); // 轮廓边上插值会冲过头，变成负的就是一个白点
       d /= l;
-      vec3 own = stone(N) * mix(.40, 1., smoothstep(-.1, .5, vWorld.y)); // 贴着水的地方是湿的
+      // 贴着水的地方是湿的
+      vec3 own = vStone.y < -.5 ? vec3(.34, .22, .10)
+        : stone(N) * mix(.40, 1., smoothstep(-.1, .5, vWorld.y));
       if (r < 4.) own = mix(own * 1.3, vec3(.95, .66, .26), inlay(r));
       vec3 silver = vec3(.72, .86, 1.14), key = normalize(vec3(-.74, .46, .48));
-      float roofed = smoothstep(60.5, 64., r) * step(vWorld.y, 14.4); // 檐下，天光照不进来
+      float roofed = smoothstep(60.5, 64., r) * step(vWorld.y, 14.4) * step(r, 90.); // 檐下，天光照不进来
       float sky = open * mix(1., .30, roofed);
       float shape = max(dot(N, key), 0.);
       float rim = max(dot(N, uMoonDir), 0.) * mix(1., .35, roofed);
-      float above = smoothstep(15.9, 16.5, vWorld.y); // 檐口以上：灯被挡住了，只有月色
+      float above = max(smoothstep(15.9, 16.5, vWorld.y), step(100., r)); // 檐口以上，还有远处的方尖碑：灯照不到，只有月色
+      // 天亮以后，朝着我们的这一面是背光的
       vec3 c = own * silver * sky * (.028 + .020 * N.y + .30 * shape * shape + .07 * shape)
-        * (1. + .8 * above);
+        * (1. + .8 * above) * mix(1., .42, uFirst);
       c += own * uMoonlight * rim * .55 * open;
       c += own * lamps(N) * mix(.35, 1., open) * (1. - above);
+      // 晨光。太阳在两臂中间，正对着人：照不到朝着我们的这一面，只给每根柱子朝着光的那一侧镀一道金边
+      if (uFirst > 0.) {
+        float side = vWorld.x < 0. ? -1. : 1., reach = smoothstep(uLine - 1.6, uLine + .5, vWorld.y);
+        vec3 sun = normalize(vec3(-side * .44, .10, -.90));
+        float edge = max(dot(N, sun) + .10, 0.) / 1.10;
+        c += own * vec3(1., .55, .20) * uFirst * reach * open
+          * (edge * edge * 16. + edge * 3. + grazing(N, -d, 4.) * 1.4);
+        if (vStone.y < -.5) c += vec3(1., .62, .22) * uFirst * reach * 3.; // 方尖碑顶上的铜十字架，第一个亮
+      }
       gl_FragColor = vec4(withFog(c, l, d), 1.);
     }
   `;
