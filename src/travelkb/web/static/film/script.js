@@ -53,6 +53,7 @@ function flatten(report) {
       notes: [],
       ...stop,
       dayIndex,
+      dayNote: day.note ?? null, // 这一天要说明的话，比如「行程写的是 1 月 1 日，按你选的挪了」
       day: day.day,
       date: day.date,
       weekday: day.weekday,

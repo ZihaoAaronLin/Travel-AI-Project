@@ -2,7 +2,7 @@
 // 江上浮起一行谱，是李斯特《钟》的第一句。24 个音按顺序弹起来，一个音落一个钟点，拼成一座钟，
 // 指针走的是布达佩斯此刻的时间。
 // 按下「核验」以后还是这个地方：你贴的字一个个飞起来，绕着钟走，直到模型抄完，一起被吸进钟心。
-import {Group} from '../vendor/three.js';
+import {Group, Vector3} from '../vendor/three.js';
 import {makeBanks} from './banks.js';
 import {random} from './crowd.js';
 import {makeLantern} from './fx.js';
@@ -18,7 +18,7 @@ const HERO = {x: -21, y: 5.8, z: -6, turn: 0.24}; // 那座钟立在哪、朝哪
 const EYE = {z: 68, ahead: -60}; // 镜头站在哪、朝哪看
 const LENS = 50; // 镜头视角（度）
 const BRIDGE = -360; // 桥有多远
-const MOON = {at: 0.517, from: 0.16, to: 0.34}; // 月亮摆在画面横着的几成处，从多高升到多高（弧度）
+const MOON = {at: 0.517, from: 0.16, to: 0.34, top: 0.62, r: 0.034}; // 月亮摆在画面横着的几成处，从多高升到多高，抬头看它时多高，它有多大（弧度）
 const PATH = [[18, 0, -420], [22, 0.8, -240], [34, 2, -60], [12, 3, 11], [-17, 4, 18], [-30, 8, 8]]; // prettier-ignore
 const FISH = 6.5; // 水面隔几秒自己荡一圈
 
@@ -40,13 +40,29 @@ export function makeLanding(stage) {
   scene.add(root);
 
   // t：开场第几秒；hour：布达佩斯现在几点；busy：等模型等了几秒，没在等就是 null；done：模型回来以后第几秒；
-  // room：表单左边空着的地方，占窗口宽的几成
-  function show(t, {hour = 12, busy = null, done = null, pointer = {x: 0, y: 0}, wide = 1, room = 1}) {
+  // room：表单左边空着的地方，占窗口宽的几成；up：抬头看月亮抬起来几成；phase：那天的月相；big：月亮半径要占窗口高的几成
+  function show(
+    t,
+    {
+      hour = 12,
+      busy = null,
+      done = null,
+      pointer = {x: 0, y: 0},
+      wide = 1,
+      room = 1,
+      up = 0,
+      phase = 0.5,
+      big = 0.1,
+    },
+  ) {
+    // prettier-ignore
     const waited = busy ?? 0;
     const now = {
       t,
       hour,
       waited,
+      up,
+      big,
       wait: busy === null ? 0 : smooth(ramp(waited, 0, 3)), // 等待的样子出来了多少
       out: done === null ? 0 : ramp(done, 0, 2.6), // 收尾走到哪了
       built: 1 + (t - FIRST) / BEAT, // 弹到第几个音，钟就拼到第几个钟点
@@ -61,6 +77,8 @@ export function makeLanding(stage) {
     stage.grade.uFade.value = Math.max(1 - smooth(ramp(t, 0, 2.6)), ramp(now.out, 0.9, 1));
     stage.grade.uShake.value = 0;
     stage.grade.uExposure.value = 1.2; // 月光如水，比片子里的夜亮一点
+    shared.uPhase.value = mix(0.5, phase, up);
+    shared.uGaze.value = up;
     raiseMoon(now);
     turnClock(now);
     floatLantern(now);
@@ -79,8 +97,8 @@ export function makeLanding(stage) {
     (side * 0.1) / (EYE.z - EYE.ahead);
 
   // 月亮慢慢升起来，正好悬在两座桥塔中间
-  function raiseMoon({t, side, moon}) {
-    const high = mix(MOON.from, MOON.to, easeOut(ramp(t, 0, 11)));
+  function raiseMoon({t, side, moon, up}) {
+    const high = mix(mix(MOON.from, MOON.to, easeOut(ramp(t, 0, 11))), MOON.top, up);
     const aside = angleAt(moon, side);
     shared.uMoonDir.value.set(
       Math.sin(aside) * Math.cos(high),
@@ -202,16 +220,41 @@ export function makeLanding(stage) {
   }
 
   // 镜头几乎不动，等得久就慢慢往钟那边靠；模型抄完，一头扎进钟心
-  function aim({t, waited, wait, pull, side}, pointer) {
-    const drift = Math.sin(t * 0.05) * 0.8 + pointer.x * 0.9;
-    const rise = Math.sin(t * 0.04) * 0.2 - pointer.y * 0.35;
+  function aim({t, waited, wait, pull, side, up, big}, pointer) {
+    const calm = 1 - up; // 抬头看月亮时，镜头不再跟着鼠标晃
+    const drift = (Math.sin(t * 0.05) * 0.8 + pointer.x * 0.9) * calm;
+    const rise = (Math.sin(t * 0.04) * 0.2 - pointer.y * 0.35) * calm;
     const closer = wait * 18 * smooth(ramp(waited, 0, 50));
     camera.fov = LENS - pull * 12;
     camera.updateProjectionMatrix();
     camera.up.set(0, 1, 0);
     camera.position.set(mix(side + drift, HERO.x, pull ** 2), mix(6.8 + rise, HERO.y, pull), mix(EYE.z - closer, HERO.z + 3, pull ** 3)); // prettier-ignore
     camera.lookAt(mix(side * 0.9 + drift * 0.5, HERO.x, pull), mix(17 + rise, HERO.y, pull), mix(EYE.ahead, HERO.z - 30, pull)); // prettier-ignore
+    if (up > 0) lookUp(up, big);
   }
 
-  return {show, glyphs, hide: () => (root.visible = false)};
+  // 抬头：从看着江面，转到正对着月亮，镜头同时推近，让月亮的半径占窗口高的 big 成
+  const ahead = new Vector3();
+  function lookUp(up, big) {
+    const close = Math.tan(MOON.r) / (2 * big);
+    camera.getWorldDirection(ahead);
+    const [yaw, tilt] = [Math.atan2(ahead.x, -ahead.z), Math.asin(ahead.y)];
+    const {x, y, z} = shared.uMoonDir.value;
+    const [a, h] = [mix(yaw, Math.atan2(x, -z), up), mix(tilt, Math.asin(y), up)];
+    const wide = Math.tan((LENS * Math.PI) / 360);
+    camera.fov = (Math.atan(wide * (close / wide) ** up) * 360) / Math.PI; // 按倍数推，看着才匀
+    camera.updateProjectionMatrix();
+    ahead.set(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
+    camera.lookAt(ahead.add(camera.position));
+  }
+
+  // 月亮现在在画面哪儿：横竖都是 0 到 1
+  const spot = new Vector3();
+  function moonOnScreen() {
+    camera.updateMatrixWorld();
+    spot.copy(shared.uMoonDir.value).multiplyScalar(1000).add(camera.position).project(camera);
+    return {x: spot.x / 2 + 0.5, y: 0.5 - spot.y / 2};
+  }
+
+  return {show, glyphs, moonOnScreen, hide: () => (root.visible = false)};
 }

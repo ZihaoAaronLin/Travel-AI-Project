@@ -1,11 +1,14 @@
 // 总调度：和后台说话，决定现在是哪一幕。画面交给 film/player.js，字交给 hud.js，时刻表交给 board.js。
 // 所有结论都来自后台；这个文件里没有任何一处判断景点开不开。
+import {longDate, makeAlmanac, moonIcon} from './almanac.js';
 import {drawBoard, markText} from './board.js';
 import {setUpControls} from './controls.js';
+import {dateIn, todayIso} from './dates.js';
 import {ask, editing, say, setUpDesk, textArea} from './desk.js';
 import {$} from './dom.js';
 import {makePlayer} from './film/player.js';
 import {makeHud} from './hud.js';
+import {moonOn} from './moon.js';
 
 let audit = null; // 后台给的这一份核验
 let view = 'before'; // before：原来的；after：改过的
@@ -16,6 +19,7 @@ let playing = null; // 放映机里装的是哪一份报告
 let trouble = null; // 上一次改行程出了什么错，写在作品集的总结里
 let notice = ''; // 画面放不动时要说的那句话，等手上的事做完再说
 let loud = false;
+let firstDay = null; // 自己选的第 1 天。没选就是 null，照行程里写的
 
 const intro = [...$('board').childNodes]; // 还没核验时，右边那段说明
 const scene = () => document.body.dataset.scene;
@@ -47,6 +51,8 @@ async function start() {
   const text = $('text').value;
   const filming = scene() === 'landing' && text.trim() !== '';
   if (filming) {
+    setBusy(true); // 刚翻完月历的话，先等镜头低下来
+    await player.level();
     player.read(text, textArea());
     go('reading');
     hud.waiting('模型正在抄行程', [
@@ -55,7 +61,7 @@ async function start() {
       '每个结论都带官网链接，查不到就说查不到。',
     ]);
   }
-  const body = {text, start_date: $('start').value || null};
+  const body = {text, start_date: firstDay};
   const answer = await call('/api/audits', body, '模型正在把行程抄成表格');
   if (answer) {
     audit = answer;
@@ -125,9 +131,52 @@ function thinking() {
   return player.think();
 }
 
+// ---- 月历：自己选第 1 天 ----
+
+const almanac = makeAlmanac({
+  look: iso => player?.showMoon(moonOn(iso).phase),
+  pick(iso) {
+    firstDay = iso;
+    showFirstDay();
+    setTimeout(closeAlmanac, almanac.isOpen() && scene() === 'landing' ? 480 : 0); // 让人看清选的是哪天，再低头
+  },
+  leave: closeAlmanac,
+});
+
+function openAlmanac() {
+  if (busy || almanac.isOpen()) return;
+  const now = firstDay ?? dateIn($('text').value, todayIso()) ?? todayIso(); // 先翻到选过的，或者行程里写的那天
+  document.body.dataset.picking = '';
+  if (scene() === 'board') {
+    $('textlabel').textContent = '第 1 天是哪天';
+    return almanac.open({as: 'page', host: $('page'), now, picked: firstDay});
+  }
+  $('desk').inert = $('hud').inert = true;
+  almanac.open({as: 'sky', host: document.body, now, picked: firstDay});
+  player.lookUp(almanac.moonRadius() / innerHeight);
+}
+
+function closeAlmanac() {
+  if (!almanac.isOpen()) return;
+  almanac.close();
+  player?.lookUp(null);
+  delete document.body.dataset.picking;
+  $('desk').inert = $('hud').inert = false;
+  $('textlabel').textContent = '行程';
+  $('start').focus({preventScroll: true});
+}
+
+function showFirstDay() {
+  const icon = firstDay && moonIcon(moonOn(firstDay).phase);
+  $('start').replaceChildren(...[icon, firstDay ? longDate(firstDay) : '照行程里写的'].filter(Boolean));
+  $('unset').hidden = !firstDay;
+  $('starthint').hidden = Boolean(firstDay);
+}
+
 // ---- 换幕 ----
 
 function go(next) {
+  if (next !== scene()) closeAlmanac(); // 正翻着月历就换幕（比如画面放不动了），先收起来
   document.body.dataset.scene = next;
   player?.run(next !== 'board');
   hud?.tools(next, loud, busy);
@@ -237,6 +286,7 @@ function makeShow() {
     dive: () => hud.clearSign(), // 钻进卡片时字先退下去，进了片子再写新的
     watch: event => step(event),
     tooSlow: () => fallBack('这台电脑放画面太吃力，先用时刻表。想看还可以点「回到画面」'),
+    moon: ({x, y}) => almanac.place(x * innerWidth, y * innerHeight),
     lost: () => fallBack('显卡停了一下，先用时刻表。刷新页面可以回到画面'),
   });
   const tick = () => {
@@ -260,6 +310,12 @@ function fallBack(message) {
 }
 
 setUpDesk(start);
+$('start').addEventListener('click', openAlmanac);
+$('unset').addEventListener('click', () => {
+  firstDay = null;
+  showFirstDay();
+});
+showFirstDay();
 try {
   makeShow();
   setUpControls(player, scene, () => busy);

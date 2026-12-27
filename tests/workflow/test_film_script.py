@@ -31,7 +31,8 @@ for (let t = 0; t <= film.duration; t += 0.1) {
   frames.push({t, hour, feast, lantern, altitude, eye, gates: Object.fromEntries(gates)});
 }
 const beats = film.beats.map(({stop, from, verdict, to}) => {
-  return {key: stop.key, from, verdict, to, z: film.z[stop.key]}; // z：钟在河上哪儿，越往前走越小
+  const z = film.z[stop.key]; // 钟在河上哪儿，越往前走越小
+  return {key: stop.key, from, verdict, to, z, note: stop.dayNote};
 });
 console.log(JSON.stringify({duration: film.duration, beats, frames}));
 """
@@ -117,6 +118,15 @@ def test_clock_stands_at_the_arrival_time_when_the_verdict_falls(film):
     for beat, hour in zip(made["beats"], (9.5, 24 + 16.75), strict=True):
         frame = min(made["frames"], key=lambda one: abs(one["t"] - beat["verdict"]))
         assert frame["hour"] == pytest.approx(hour, abs=0.05)
+
+
+def test_a_moved_day_is_said_in_the_picture_too(film):
+    # 自己选了第 1 天，行程里写的日期就被挪走了。画面里也要说，不能只写在时刻表里
+    report = a_report([one_stop("1-1", "OK")], [one_stop("2-1", "OK")])
+    report["days"][0]["note"] = "行程写的是 1 月 1 日，按你选的，挪到 1 月 2 日核验。"
+
+    notes = [beat["note"] for beat in film(report)["beats"]]
+    assert notes == [report["days"][0]["note"], None]
 
 
 def test_fireworks_only_when_everything_is_fixed(film):

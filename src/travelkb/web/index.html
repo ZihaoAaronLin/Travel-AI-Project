@@ -6,6 +6,7 @@
 <title>行程核验</title>
 <link rel="stylesheet" href="/static/board.css">
 <link rel="stylesheet" href="/static/show.css">
+<link rel="stylesheet" href="/static/almanac.css">
 <script type="module" src="/static/page.js"></script>
 </head>
 <body data-scene="loading">
@@ -18,10 +19,12 @@
     <label for="text" id="textlabel">行程</label>
     <textarea id="text" placeholder="把行程贴在这里，什么格式都行" spellcheck="false"></textarea>
     <div id="marked" tabindex="0" hidden></div>
+    <div id="page"></div>
     <div class="row" id="startrow">
-      <label for="start">第 1 天是哪天</label>
-      <input type="date" id="start">
-      <small>行程里写了日期就不用填</small>
+      <span id="startlabel">第 1 天</span>
+      <button id="start" type="button" aria-haspopup="dialog" aria-labelledby="startlabel start">照行程里写的</button>
+      <small id="starthint">想换一天，点开月历</small>
+      <button id="unset" type="button" hidden>还是照行程的</button>
     </div>
     <div class="row">
       <button class="main" id="go">核验</button>
@@ -52,8 +55,10 @@
   </section>
 </main>
 
+<svg id="ink" hidden></svg>
+
 <div id="hud">
-  <div id="corner"><div id="clock"></div><p id="when"></p></div>
+  <div id="corner"><div id="clock"></div><p id="when"></p><p id="daynote"></p></div>
   <div id="tools"></div>
   <div id="ask"></div>
   <section id="sign" aria-live="polite"></section>

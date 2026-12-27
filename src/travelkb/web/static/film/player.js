@@ -35,6 +35,8 @@ export function makePlayer(canvas, curtain, on) {
     look: {x: 0, y: 0}, // 镜头跟着鼠标走，但慢半拍：直接跟的话，手一动画面就抖
     // 开场：从第几秒算起、等模型等了几秒、模型回来几秒、然后做什么
     ...{since: 0, busy: null, done: null, next: null},
+    // 抬头看月亮：抬起来几成、要抬到几成、月亮占多大；月相、要变到哪个月相
+    ...{up: 0, upTo: 0, big: 0.1, phase: 0.5, phaseTo: 0.5},
     // 片子：第几秒、停没停、停在哪一站等人选、等了几秒、选过到第几站、放到第几个声音、镜头正从哪儿接过来
     ...{t: 0, paused: false, hold: null, idle: 0, held: -1, cue: 0, blend: null},
     // 作品集：转到第几张、要转到第几张、放大了多少、要放大到多少、正钻进第几张
@@ -151,6 +153,7 @@ export function makePlayer(canvas, curtain, on) {
   function enter(mode) {
     S.mode = mode;
     S.blend = null;
+    S.up = S.upTo = 0;
     stand(mode);
     if (mode === 'landing') stage.camera.clearViewOffset();
     on.mode?.(mode);
@@ -342,6 +345,7 @@ export function makePlayer(canvas, curtain, on) {
       return draw(0);
     }
     const wide = clamp((size.width / size.height - 0.9) / 0.8);
+    gaze(dt);
     const now = {
       hour: on.hour?.() ?? 12,
       room: on.room?.() ?? 1,
@@ -349,10 +353,35 @@ export function makePlayer(canvas, curtain, on) {
       done: S.done,
       pointer: S.look,
       wide,
+      up: glideUp(S.up),
+      phase: S.phase,
+      big: S.big,
     };
     chime(S.clock - S.since - dt, S.clock - S.since);
     landing.show(S.clock - S.since, now);
     stage.render(S.clock);
+    if (S.up > 0) on.moon?.(landing.moonOnScreen());
+  }
+
+  // ---- 抬头看月亮：翻月历的时候 ----
+
+  // big：月亮的半径要占窗口高的几成；null 是低头回到江面
+  function lookUp(big) {
+    S.upTo = big ? 1 : 0;
+    if (big) S.big = big;
+  }
+  // 等镜头低到底。贴的字要从原位飞起来，镜头没到位就飞不准
+  const level = () =>
+    new Promise(done => {
+      const look = () => (S.up === 0 ? done() : requestAnimationFrame(look));
+      look();
+    });
+  const showMoon = phase => (S.phaseTo = phase); // 换一天，天上的月亮跟着变
+  const glideUp = u => u * u * u * (u * (u * 6 - 15) + 10); // 起步和停下都很轻
+  function gaze(dt) {
+    S.up = clamp(S.up + (S.upTo > S.up ? 1 : -1) * Math.min(dt / 1.5, Math.abs(S.upTo - S.up)));
+    const gap = ((S.phaseTo - S.phase + 1.5) % 1) - 0.5; // 新月两头是接着的，走近的那边
+    S.phase = (S.phase + gap * (1 - Math.exp(-dt * 6)) + 1) % 1;
   }
 
   function drawFilm(dt) {
@@ -453,7 +482,7 @@ export function makePlayer(canvas, curtain, on) {
     play: () => requestAnimationFrame(loop),
     run: wanted => (running = wanted),
     pause: wanted => (S.paused = wanted ?? !S.paused),
-    ...{point, home, read, giveUp, screen, reload, seek, skip, goOn, pickClock},
+    ...{lookUp, level, showMoon, point, home, read, giveUp, screen, reload, seek, skip, goOn, pickClock},
     ...{gallery, refresh, dive, turn, turnTo, scrollBy, settle},
     ...{explain, think, conclude, setSound, draw, resize},
   };

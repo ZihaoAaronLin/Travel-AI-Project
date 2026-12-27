@@ -45,7 +45,6 @@ body:is([data-scene=landing],[data-scene=reading]) #desk #text{min-height:clamp(
 body[data-scene=landing] #desk #text:focus{border-color:var(--gold)}
 body[data-scene=landing] #desk #text::placeholder{color:var(--dim)}
 body[data-scene=landing] #desk label{font-weight:400;color:var(--dim)}
-body[data-scene=landing] #desk #start{min-height:36px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ivory);color-scheme:dark;font-size:14px}
 body[data-scene=landing] #desk .row small{color:var(--dim);font-size:13px}
 body[data-scene=landing] #desk #status.bad{color:var(--alarm);font-weight:400}
 
@@ -60,6 +59,8 @@ body[data-scene=landing] #hud::after{opacity:.25} /* 开场底下只有两行小
 #clock{font:200 50px/1.1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.03em;font-variant-numeric:tabular-nums;animation:arrive .8s ease-out backwards}
 #clock:empty{display:none} /* 从没有到有，会重新淡进来一次 */
 #when{margin-top:8px;font-size:14px;letter-spacing:.08em;color:var(--dim)}
+#daynote{margin-top:4px;max-width:27em;text-wrap:balance;font-size:13px;line-height:1.7;letter-spacing:.04em;color:var(--dim)}
+#daynote:empty{display:none}
 #tools{position:absolute;right:var(--edge);top:clamp(14px,3.6vh,40px);display:flex;gap:30px}
 body[data-scene=landing] #tools{right:auto;left:var(--edge);top:auto;bottom:clamp(18px,3.6vh,36px)}
 #hud :is(#tools,#strip,.later) button{padding:0;border:0;color:var(--dim);font-size:14px;letter-spacing:.08em}

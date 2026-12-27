@@ -25,7 +25,6 @@ button:disabled{opacity:.45;cursor:default}
   line-height:1.9;white-space:pre-wrap;overflow:auto;resize:none}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .row small{color:#555}
-#start{min-height:44px;padding:0 10px;border:2px solid var(--ink);background:var(--paper)}
 #status{min-height:1.6em}
 #status.bad{color:var(--red);font-weight:700}
 #bar{height:4px;background:var(--ink);transform-origin:left;animation:wait 1.6s ease-in-out infinite}

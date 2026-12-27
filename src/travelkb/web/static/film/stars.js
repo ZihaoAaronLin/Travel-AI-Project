@@ -47,7 +47,7 @@ function driftMaterial(shared) {
     vertexShader: `
     ${COMMON}
     attribute vec4 aSeed;
-    uniform float uScale, uClock, uAmount, uMirror;
+    uniform float uScale, uClock, uAmount, uMirror, uPhase;
     varying vec3 vColor;
     varying float vSoft;
     vec2 flow(vec2 p) {
@@ -66,7 +66,8 @@ function driftMaterial(shared) {
       vec3 d = vec3(cos(around) * cos(height), sin(height), sin(around) * cos(height));
       vec4 p = viewMatrix * vec4(cameraPosition + d * 1900., 1.);
       gl_Position = projectionMatrix * p;
-      if (d.y < .01) gl_Position = vec4(2., 2., 2., 1.);
+      bool behind = uMoonlight.b > 0. && dot(d, uMoonDir) > .9994; // 月亮挡着的地方没有星星，哪怕是暗的那半边
+      if (d.y < .01 || behind) gl_Position = vec4(2., 2., 2., 1.);
       float big = pow(aSeed.w, 9.), fade = sin(life * 3.14159);
       gl_PointSize = uScale * (.0016 + big * .0052) + .8;
       vSoft = 0.;
@@ -75,7 +76,9 @@ function driftMaterial(shared) {
         * fade * twinkle * smoothstep(.25, .95, uNight) * smoothstep(.01, .16, d.y) * uAmount
         * (1. - .85 * uMirror)
       // 水里几乎不映星星，不然满河碎点
-      * (1. - uMoonlight.b * (.45 + .55 * smoothstep(.80, .985, dot(d, uMoonDir)))); // 月明星稀，越靠近月亮越看不见
+      // 月明星稀，越靠近月亮越看不见；月牙的时候星星多
+      * (1. - uMoonlight.b * mix(.3, 1., .5 - .5 * cos(uPhase * 6.2831853))
+        * (.45 + .55 * smoothstep(.80, .985, dot(d, uMoonDir))));
     }
   `,
     fragmentShader: DOT,

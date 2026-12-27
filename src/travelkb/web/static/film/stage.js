@@ -132,6 +132,8 @@ export function makeStage(canvas) {
     uLanternCol: value(new Color(0, 0, 0)),
     uMoonDir: value(new Vector3(0.21, 0.27, -0.94).normalize()),
     uMoonlight: value(new Color(0, 0, 0)),
+    uPhase: value(0.5), // 月相：0 新月，0.5 满月。平时都是满月，翻月历时才变
+    uGaze: value(0), // 抬头看天抬起来几成：天上多出细星和一道淡淡的银河
     uMist: value(0.004),
     ...makeLamps(),
   };
@@ -189,6 +191,8 @@ export function makeStage(canvas) {
     paletteAt(altitude, look);
     sky.material.uniforms.uDim.value = sky.material.uniforms.uTwin.value = 1;
     water.silver.value = 1e6; // 水上的月光默认整条都在
+    shared.uPhase.value = 0.5;
+    shared.uGaze.value = 0;
     for (const name of ['sun', 'zenith', 'mid', 'horizon', 'glow', 'ambient', 'fog'])
       shared[`u${name[0].toUpperCase()}${name.slice(1)}`].value.copy(look[name]);
     shared.uNight.value = look.night;

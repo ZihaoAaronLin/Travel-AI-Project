@@ -42,9 +42,14 @@ export function makeHud(acts) {
     if ($(id).textContent !== text) $(id).textContent = text;
   };
   const setClock = text => write('clock', text);
-  const setWhen = text => write('when', text);
+  // note：这一天要说明的话，比如行程写的是哪天、按你选的挪到了哪天
+  const setWhen = (text, note = null) => {
+    write('when', text);
+    write('daynote', note ?? '');
+  };
   const dayLine = ({day, date, weekday}) =>
     date ? `第 ${day} 天　${shortDate(date)}　${WEEK[weekday]}` : `第 ${day} 天　日期不明`;
+  const setDay = stop => setWhen(dayLine(stop), stop.dayNote);
   function waited(ms) {
     setClock(`${two(ms / 60000)}:${two((ms / 1000) % 60)}`);
     setWhen('已经等了');
@@ -203,7 +208,7 @@ export function makeHud(acts) {
     marks.forEach((mark, i) => mark.classList.toggle('known', t >= script.beats[i].verdict));
     pause.textContent = paused ? '接着放' : '暂停';
     const today = script.stops.find(stop => stop.dayIndex === Math.floor(shot.hour / 24));
-    setWhen(dayLine(today ?? beat?.stop ?? script.stops[0]));
+    setDay(today ?? beat?.stop ?? script.stops[0]);
     const untimed = beat && !beat.stop.arrive && t < beat.to; // 行程没写几点，就不编一个
     const hour = ((shot.hour % 24) + 24) % 24;
     setClock(untimed ? '--:--' : `${two(hour)}:${two((hour % 1) * 60)}`);
@@ -246,7 +251,7 @@ export function makeHud(acts) {
   function cardSign(stop, audit, view, i) {
     here(i);
     setClock(stop.arrive ?? '--:--');
-    setWhen(dayLine(stop));
+    setDay(stop);
     const change = view === 'after' && audit.improved.changes.find(({key}) => key === stop.key);
     const was = change && el('p', {class: 'why'}, `原来是${change.before}。模型写的理由：${change.reason}`);
     const options = stop.options.map((option, k) =>
@@ -300,7 +305,7 @@ export function makeHud(acts) {
       stop(i) {
         here(i);
         setClock(stops[i].arrive ?? '--:--');
-        setWhen(dayLine(stops[i]));
+        setDay(stops[i]);
         stopSign(stops[i], [codeStep(stops[i], audit.steps)]);
       },
       verdict(i) {
