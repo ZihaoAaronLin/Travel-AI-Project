@@ -5,14 +5,21 @@ import {COMMON} from './glsl.js';
 import {FLOOR, TOP} from './orders.js';
 
 export function makeVeil(shared) {
-  const mesh = new Mesh(new BufferGeometry(), veilMaterial(shared));
+  const make = () => new Mesh(new BufferGeometry(), veilMaterial(shared));
+  const [here, gone] = [make(), make()]; // 现在的雾；换行程之前的雾，慢慢散掉
   // plan：柱子的布置。换了行程，雾挂在哪几间也跟着换
   function hang(plan) {
-    mesh.geometry.dispose();
-    mesh.geometry = veils(plan);
+    gone.geometry.dispose();
+    [gone.geometry, here.geometry] = [here.geometry, veils(plan)];
   }
-  const {uPower: power, uDay: day} = mesh.material.uniforms;
-  return {mesh, hang, power, day}; // power：雾里的灯多亮；day：天亮了几成
+  // change：换过来几成了；day：天亮了几成
+  function show(change, day) {
+    here.material.uniforms.uShare.value = change;
+    gone.material.uniforms.uShare.value = 1 - change;
+    gone.visible = change < 1;
+    for (const {material} of [here, gone]) material.uniforms.uDay.value = day;
+  }
+  return {meshes: [here, gone], hang, show};
 }
 
 function veils({bays, bay}) {
@@ -23,7 +30,7 @@ function veils({bays, bay}) {
 }
 function veilMaterial(shared) {
   return new ShaderMaterial({
-    uniforms: {...shared, uPower: {value: 0}, uDay: {value: 0}},
+    uniforms: {...shared, uShare: {value: 1}, uDay: {value: 0}},
     transparent: true,
     depthWrite: false,
     vertexShader: `
@@ -35,7 +42,7 @@ function veilMaterial(shared) {
   `,
     fragmentShader: `
     ${COMMON}
-    uniform float uPower, uMirror, uDay;
+    uniform float uShare, uMirror, uDay;
     varying vec3 vWorld;
     void main() {
       if (uMirror > .5 && vWorld.y < 0.) discard;
@@ -45,12 +52,11 @@ function veilMaterial(shared) {
       float wisp = fbm(p * vec2(1.3, .55) + vec2(r * 2.3 - uTime * .07, -uTime * .10)); // 一缕一缕的
       float high = vWorld.y - ${FLOOR.toFixed(1)};
       float thick = smoothstep(.18, .62, drift) * smoothstep(11.6, 3., high) * .62;
-      vec3 c = uMoonlight * vec3(.10, .13, .19)
-        + vec3(1., .72, .44) * uPower * 1.1 / (1. + high * high * .06);
+      vec3 c = uMoonlight * vec3(.10, .13, .19) + vec3(1., .72, .44) * .40 / (1. + high * high * .06);
       // 天亮了，雾自己是亮的：一片冷冷的奶白，挡在金色的天前面，后面什么也看不清
       c = mix(c, vec3(.52, .53, .60) * (.10 + .55 * drift + .85 * wisp), uDay);
       gl_FragColor = vec4(c, mix(thick, (.35 + .5 * thick) * smoothstep(.12, .55, wisp + .12), uDay)
-        * smoothstep(12.2, 8., high));
+        * smoothstep(12.2, 8., high) * uShare);
     }
   `,
   });

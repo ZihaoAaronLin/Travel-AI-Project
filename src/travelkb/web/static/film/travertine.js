@@ -15,16 +15,16 @@ export function makeTravertine(shared) {
   };
   const material = new ShaderMaterial({uniforms: {...shared, ...own}, vertexShader: VERTEX, fragmentShader: FRAGMENT}); // prettier-ignore
 
-  // plan：柱子的布置；power：每一站的灯亮几成；cold：每一站有几成冷光，堵死的那几间靠它才看得见柱子
-  function light({bays, bay, gate}, power, cold) {
+  // plan：柱子的布置。power、cold：一条半径一个数，它右手边那一间的灯多亮、冷光多亮；堵死的那几间靠冷光才看得见柱子
+  function light({lines, bay, gate}, power, cold) {
     own.uGate.value = gate;
     own.uBay.value = bay;
     lit.image.data.fill(0);
-    for (const {i, at} of bays) {
-      const slot = Math.round((Math.abs(at) - gate) / bay - 0.5);
-      const spot = (slot + (at < 0 ? 0 : WIDE)) * 4;
-      if (slot < WIDE) lit.image.data.set([power[i] * 255, cold[i] * 255], spot);
-    }
+    lines.forEach(({at, side}, n) => {
+      const slot = Math.round((Math.abs(at + bay / 2) - gate) / bay - 0.5); // 从正前方往外数第几间
+      const spot = (slot + (side < 0 ? 0 : WIDE)) * 4;
+      if (slot >= 0 && slot < WIDE) lit.image.data.set([power[n] * 255, cold[n] * 255], spot);
+    });
     lit.needsUpdate = true;
   }
   // line：晨光滑到多高；strong：多强

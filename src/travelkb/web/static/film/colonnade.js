@@ -42,13 +42,17 @@ function share(stops) {
   return cuts.reduce((best, k) => (cost(k) < cost(best) ? k : best), Math.ceil(half));
 }
 
-// 每根柱子的位置和粗细，home 是它本来该在的方向。order：每一站的柱子归位了几成，1 就是藏好了
-export function columns({bays, lines, bay}, order) {
-  return lines.flatMap(({at, bay: next, end}) => {
-    const loose = bays[next]?.kind === 'shut' ? 1 - (order[next] ?? 0) : 0;
-    return ROWS.map((far, row) => {
-      const angle = at + STRAY[row] * bay * loose;
-      return {row, end, home: at, angle, x: Math.sin(angle) * far, z: -Math.cos(angle) * far, r: SLIM * far};
-    });
-  });
+// 每条半径上的柱子错开几成。order：每一站的柱子归位了几成，1 就是藏好了
+export const strays = ({bays, lines}, order = []) =>
+  lines.map(({bay}) => (bays[bay]?.kind === 'shut' ? 1 - (order[bay] ?? 0) : 0));
+export const columns = (plan, order) => stand(plan, strays(plan, order));
+
+// 每根柱子的位置和粗细，home 是它本来该在的方向。loose：每条半径上的柱子错开几成，0 是藏好了，1 是把右手边那一间堵死
+export function stand({lines, bay}, loose) {
+  return lines.flatMap(({at, end}, n) =>
+    ROWS.map((far, row) => {
+      const angle = at + STRAY[row] * bay * loose[n];
+      return {row, end, home: at, angle, x: Math.sin(angle) * far, z: -Math.cos(angle) * far, r: SLIM * far}; // prettier-ignore
+    }),
+  );
 }

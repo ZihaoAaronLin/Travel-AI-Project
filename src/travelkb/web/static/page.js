@@ -197,9 +197,8 @@ function roll(text = null) {
 
 // 时刻表那一页。jump：是刚翻到这一页，还是原地换一份
 function showBoard(jump = true) {
-  const before = audit && view === 'after' ? audit.report : null;
   if (still || !player) return layOut(jump);
-  player.square(audit && report(), before, () => layOut(jump)); // 画面先换成柱廊，天黑的那一刻再换字
+  player.square(audit && report(), () => layOut(jump)); // 画面先换成柱廊，天黑的那一刻再换字
 }
 
 function layOut(jump) {

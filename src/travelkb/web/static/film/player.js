@@ -12,7 +12,7 @@ import {makeHall} from './hall.js';
 import {makeLanding} from './landing.js';
 import {makePiazza} from './piazza.js';
 import {BEAT, CODA, SOUNDS} from './score.js';
-import {bays} from './script.js';
+import {flatten} from './script.js';
 import {makeSound} from './sound.js';
 import {makeStage} from './stage.js';
 import {loadSteinway} from './steinway.js';
@@ -343,11 +343,11 @@ export function makePlayer(canvas, curtain, on) {
 
   // ---- 柱廊 ----
 
-  // report：给哪一份报告，还没核验就是 null；before：改之前的那一份，给了就演柱子滑回去；change：页面要换什么。
-  // 落黑幕，搭好柱廊再拉开。已经站在里面的，就地换
+  // report：给哪一份报告，还没核验就是 null；change：页面要换什么。
+  // 落黑幕，搭好柱廊再拉开。已经站在里面的，就地换：堵着的柱子滑开，灯跟着换过去
   let seen = false; // 从高处走过来只演一次，之后几步就到
-  function square(report, before, change) {
-    const stops = report ? bays(report, before) : [];
+  function square(report, change) {
+    const stops = report ? flatten(report) : [];
     if (S.mode === 'piazza') {
       visit.open(stops, 'here');
       return change();

@@ -4,6 +4,7 @@
 亮灯、归位说的都是结论，所以要钉死：进不去的不许亮灯，说不准的不许全亮，改好了的才归位。
 """
 
+import itertools
 import json
 import shutil
 import subprocess
@@ -16,11 +17,12 @@ NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="没装 node")
 
 # 每秒 60 帧往前走。steps：[从第几秒起, 做什么, 给什么]；look：要看哪几秒
+# 每秒 60 帧往前走。steps：[从第几秒起, 做什么, 给什么]；look：要看哪几秒
 ASK = """
-import {columns, plan} from './colonnade.js';
+import {plan, stand} from './colonnade.js';
 import {makeVisit} from './visit.js';
-const [stops, from, steps, look] = JSON.parse(process.argv[2]);
-const again = {reopen: how => visit.open(stops, how)}; // 换一份行程，或者走开了再回来
+const [trip, from, steps, look] = JSON.parse(process.argv[2]);
+const stops = kinds => kinds.map(kind => ({kind, dayIndex: 0}));
 let made, last, near;
 const played = [];
 const piazza = {
@@ -32,7 +34,11 @@ const piazza = {
 };
 const on = {bays: (_, arrived) => (near = arrived)};
 const visit = makeVisit(piazza, name => played.push(name), on);
-visit.open(stops, from);
+visit.open(stops(trip), from);
+const act = {
+  trip: kinds => visit.open(stops(kinds), 'here'), // 原地换一份行程
+  back: () => visit.open(made.bays, 'near'), // 走开了，再回来
+};
 const seen = [];
 let [todo, wanted, moved] = [[...steps], [...look], 0];
 for (let frame = 0; wanted.length; frame++) {
@@ -40,14 +46,21 @@ for (let frame = 0; wanted.length; frame++) {
   while (todo.length && now >= todo[0][0]) {
     const [, what, value] = todo.shift();
     if (what === 'move') moved = value;
-    else (again[what] ?? visit[what])(value);
+    else (act[what] ?? visit[what])(value);
   }
   visit.show(1 / 60, moved);
-  if (now < wanted[0]) continue;
+  if (now < wanted[0] - 1e-6) continue; // 差一点点不算没到，不然有的隔三帧看，有的隔四帧
   wanted.shift();
   const at = made.bays.map(({at}) => at);
-  const astray = columns(made, last.order).filter(({angle, home}) => Math.abs(angle - home) > 1e-9);
-  seen.push({...last, at, near_: near, astray: astray.length, played: [...played]});
+  // 每一站在哪根柱子右边
+  const line = made.bays.map(({i}) => made.lines.findIndex(({bay}) => bay === i));
+  const astray = stand(made, last.loose).filter(({angle, home}) => Math.abs(angle - home) > 1e-9);
+  seen.push({
+    ...last,
+    ...{at, near_: near, astray: astray.length, played: [...played]},
+    lit: line.map(n => last.power[n]), // 每一站的灯
+    shut: line.map(n => last.loose[n]), // 每一站堵着几成
+  });
 }
 console.log(JSON.stringify(seen));
 """
@@ -61,14 +74,10 @@ def visit(tmp_path_factory):
     (folder / "package.json").write_text('{"type": "module"}')
     (folder / "ask.js").write_text(ASK)
 
-    # kinds：每一站是哪一种，改好了的写成 fixed；look：看第几秒
+    # kinds：每一站是哪一种；look：看第几秒
     def run(*kinds: str, look: list[float], start="here", steps=()) -> list[dict]:
-        stops = [
-            {"kind": "open" if kind == "fixed" else kind, "dayIndex": 0, "mended": kind == "fixed"}
-            for kind in kinds
-        ]
         done = subprocess.run(
-            [NODE, "ask.js", json.dumps([stops, start, steps, look])],
+            [NODE, "ask.js", json.dumps([kinds, start, steps, look])],
             cwd=folder,
             capture_output=True,
             text=True,
@@ -80,9 +89,14 @@ def visit(tmp_path_factory):
     return run
 
 
+def frames(start: float, stop: float) -> list[float]:
+    """从第几秒到第几秒，每秒看 20 眼。"""
+    return [start + n / 20 for n in range(round((stop - start) * 20))]
+
+
 def test_only_a_stop_you_can_enter_is_fully_lit(visit):
     [now] = visit("open", "shut", "mist", "twin", "ghost", look=[3])
-    lit = dict(zip(["open", "shut", "mist", "twin", "ghost"], now["power"], strict=True))
+    lit = dict(zip(["open", "shut", "mist", "twin", "ghost"], now["lit"], strict=True))
 
     assert lit["open"] > 0.9
     assert lit["shut"] == lit["ghost"] == 0  # 进不去的、知识库里没有的，一点灯都没有
@@ -92,33 +106,51 @@ def test_only_a_stop_you_can_enter_is_fully_lit(visit):
 def test_a_shut_stop_stays_shut(visit):
     # 没改成的，等多久都堵着
     [now] = visit("shut", look=[20])
-    assert (now["order"], now["power"], now["astray"]) == ([0], [0], 3)
+    assert (now["shut"], now["lit"], now["astray"]) == ([1], [0], 3)
 
 
-def test_a_mended_stop_starts_shut_then_opens(visit):
-    before, after = visit("fixed", look=[0, 6])
+def test_mending_a_stop_slides_its_columns_back(visit):
+    # 模型改好了：堵着的柱子滑回去，灯才亮
+    before, after = visit("shut", steps=[[1, "trip", ["open"]]], look=[1, 7])
 
-    assert before["power"] == [0]
-    assert before["astray"] == 3  # 先是堵着的，让人看见它原来进不去
+    assert (before["shut"], before["lit"]) == ([1], [0])  # 刚换的那一刻，看着还和原来一样
     assert after["astray"] == 0
-    assert after["power"][0] > 0.9
+    assert after["lit"][0] > 0.9
+
+
+def test_a_stop_that_moves_leaves_its_old_place_first(visit):
+    # 改完以后先后变了：堵着的那一间收拢，不许一下子跳到别处去
+    old, new = ["shut", "open", "open"], ["open", "open", "shut"]
+    seen = visit(*old, steps=[[1, "trip", new]], look=frames(0.9, 6))
+
+    for a, b in itertools.pairwise(seen):
+        for what, most in (("loose", 0.09), ("power", 0.09)):
+            moved = [abs(x - y) for x, y in zip(a[what], b[what], strict=True)]
+            assert max(moved) <= most  # 每 1/20 秒最多走这么多，看着就是滑
+    assert (seen[0]["shut"], seen[-1]["shut"]) == ([1, 0, 0], [0, 0, 1])
 
 
 def test_the_lamp_comes_on_only_after_the_columns_are_back(visit):
-    # 灯先亮的话，堵着的柱间就亮了：那一刻画面在说谎
-    for now in visit("fixed", look=[n / 20 for n in range(80)]):
-        assert now["power"][0] == 0 or now["order"][0] > 0.75
+    # 灯先亮的话，堵着的柱间就亮了：那一刻画面在说谎。换来换去都一样
+    steps = [
+        [1, "trip", ["open", "open"]],
+        [6, "trip", ["shut", "open"]],
+        [8, "trip", ["open", "shut"]],
+    ]
+    for now in visit("shut", "shut", steps=steps, look=frames(0, 14)):
+        for lit, loose in zip(now["power"], now["loose"], strict=True):
+            assert lit < 0.01 or loose < 0.25
 
 
-def test_mended_stops_open_one_after_another(visit):
-    times = [n / 20 for n in range(120)]
-    seen = visit("fixed", "open", "fixed", look=times)
+def test_columns_go_back_one_after_another(visit):
+    times = frames(1, 8)
+    seen = visit("shut", "open", "shut", steps=[[1, "trip", ["open"] * 3]], look=times)
     done = [
-        next(t for t, now in zip(times, seen, strict=True) if now["order"][i] == 1) for i in (0, 2)
+        next(t for t, now in zip(times, seen, strict=True) if now["shut"][i] == 0) for i in (0, 2)
     ]
 
     assert done[1] - done[0] > 0.4
-    assert seen[-1]["played"] == ["open", "open"]  # 开一间响一声
+    assert seen[-1]["played"] == ["open", "open"]  # 收回去一间响一声
 
 
 def test_you_arrive_before_the_names_come_out(visit):
@@ -166,20 +198,20 @@ def test_day_breaks_only_after_you_have_arrived(visit):
 
 
 def test_changing_the_trip_does_not_turn_the_clock_back(visit):
-    before, after = visit("open", start="far", steps=[[20, "reopen", "here"]], look=[19.9, 20.1])
+    before, after = visit("open", start="far", steps=[[20, "trip", ["shut"]]], look=[19.9, 20.1])
     assert after["dawn"] >= before["dawn"] > 0
 
 
 def test_coming_back_later_it_is_already_morning(visit):
     # 看过一次日出，再回来就是早晨，不用再等一夜
-    [again] = visit("open", start="far", steps=[[40, "reopen", "near"]], look=[40.1])
+    [again] = visit("open", start="far", steps=[[40, "back", None]], look=[40.1])
     assert again["dawn"] > 17
 
 
 def test_daylight_does_not_open_any_door(visit):
     # 天亮了，堵死的还是堵死的，说不准的还是说不准
     [morning] = visit("open", "shut", "mist", "ghost", start="far", look=[40])
-    lit = dict(zip(["open", "shut", "mist", "ghost"], morning["power"], strict=True))
+    lit = dict(zip(["open", "shut", "mist", "ghost"], morning["lit"], strict=True))
 
     assert lit["shut"] == lit["ghost"] == 0 < lit["mist"] < lit["open"]
     assert morning["astray"] == 3

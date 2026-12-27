@@ -4,7 +4,7 @@
 // 柱子立在哪儿见 colonnade.js，每样东西多大见 orders.js，石头和灯见 travertine.js，先演什么后演什么见 visit.js。
 import {Color, Group, InstancedMesh, Matrix4, Mesh, Vector2, Vector3} from '../vendor/three.js';
 import {makeBanks} from './banks.js';
-import {columns, plan} from './colonnade.js';
+import {plan, stand} from './colonnade.js';
 import {GLORY, dawnAt, wheel} from './dawn.js';
 import {FLOOR, OBELISK, column, crowd, crown, disc, obelisk, pier, post, posts, shapeOf} from './orders.js';
 import {carveSaints} from './saints.js';
@@ -29,7 +29,7 @@ export function makePiazza(stage) {
   const veil = makeVeil(shared);
   const needle = new Mesh(obelisk(), stone.material);
   needle.position.z = -OBELISK.far;
-  root.add(banks, new Mesh(disc(), stone.material), needle, veil.mesh);
+  root.add(banks, new Mesh(disc(), stone.material), needle, ...veil.meshes);
   root.visible = false;
   scene.add(root);
 
@@ -52,7 +52,7 @@ export function makePiazza(stage) {
       built.rail.geometry.dispose();
     }
     saints ??= carveSaints();
-    const all = columns(made, []);
+    const all = stand(made, made.lines.map(() => 0)); // prettier-ignore
     const some = kind => row(shapes[kind], all.filter(one => shapeOf(one) === kind).length);
     built = {round: some('round'), rough: some('rough'), pier: some('pier'), rail: new Mesh(crown(made), stone.material)}; // prettier-ignore
     built.group = new Group();
@@ -76,9 +76,9 @@ export function makePiazza(stage) {
   }
 
   const [size, matrix] = [new Vector3(), new Matrix4()];
-  function stand(order) {
+  function arrange(loose) {
     const next = {round: 0, rough: 0, pier: 0};
-    for (const one of columns(made, order)) {
+    for (const one of stand(made, loose)) {
       const {angle, x, z, r} = one;
       const kind = shapeOf(one);
       matrix
@@ -90,9 +90,9 @@ export function makePiazza(stage) {
     for (const kind in next) built[kind].instanceMatrix.needsUpdate = true;
   }
 
-  // t：走进来第几秒；order：每一站的柱子归位了几成；power：每一站的灯亮几成；cold：有几成冷光；
-  // turn：转头看哪边；near：凑近看几成；aside：离圆心偏了几米
-  function show(t, {order, power, cold = power.map(() => 0), turn = 0, near = 0, aside = 0, dawn = 0}) {
+  // t：走进来第几秒；loose、power、cold：一条半径一个数，柱子错开几成、右手边那间的灯和冷光多亮；
+  // turn：转头看哪边；near：凑近看几成；aside：离圆心偏了几米；dawn：天亮以后第几秒；change：原地换行程，换过来几成了
+  function show(t, {loose, power, cold, turn = 0, near = 0, aside = 0, dawn = 0, change = 1}) {
     root.visible = true;
     const now = dawnAt(dawn);
     stage.setSky(now.altitude, 0, t * 0.012 - now.turned * 3.2); // 一夜快进，云也跟着飞
@@ -107,11 +107,10 @@ export function makePiazza(stage) {
     stage.grade.uFade.value = 1 - smooth(ramp(t, 0, 1.2));
     stage.grade.uShake.value = 0;
     stage.grade.uExposure.value = now.exposure;
-    stand(order);
+    arrange(loose);
     // 天亮以后，堵死的那几间是背着光的一块黑，不用再打冷光；灯也不如夜里显眼了
     stone.light(made, power.map(one => one * mix(1, 0.55, now.day)), cold.map(one => one * (1 - now.day))); // prettier-ignore
-    veil.power.value = Math.max(0, ...power.filter((_, i) => made.bays[i].kind === 'mist'));
-    veil.day.value = now.sun;
+    veil.show(change, now.sun);
     shared.uLanternCol.value.setRGB(0, 0, 0); // 别的幕里的河灯、碎银，都不在这儿
     stage.stars.show(false);
     stage.water.near.value = 15; // 脚跟前的水静下来，字才看得清

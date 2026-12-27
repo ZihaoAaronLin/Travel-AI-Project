@@ -19,7 +19,7 @@ NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="没装 node")
 
 ASK = """
-import {bays, makeScript} from './script.js';
+import {makeScript} from './script.js';
 let text = '';
 for await (const part of process.stdin) text += part;
 const {report, before, sun} = JSON.parse(text);
@@ -34,7 +34,7 @@ const beats = film.beats.map(({stop, from, verdict, to}) => {
   const z = film.z[stop.key]; // 钟在河上哪儿，越往前走越小
   return {key: stop.key, from, verdict, to, z, note: stop.dayNote};
 });
-console.log(JSON.stringify({duration: film.duration, beats, frames, bays: bays(report, before)}));
+console.log(JSON.stringify({duration: film.duration, beats, frames}));
 """
 
 HOURS = {"open": "10:00", "close": "18:00", "last_entry": "17:00"}
@@ -196,23 +196,3 @@ def test_night_falls_and_breaks_gradually(film):
 def test_the_camera_never_lurches_sideways(film):
     made = film(a_report([one_stop(str(n), state) for n, state in enumerate(sorted(STATES))]))
     assert biggest_step([frame["eye"]["x"] for frame in made["frames"]]) < 3  # 每 0.1 秒几米
-
-
-def test_the_colonnade_remembers_which_stops_were_mended(film):
-    # 柱子滑回去，只给原来进不去、现在改好了的演。一直开着的、没改成的都不演
-    before = a_report(
-        [one_stop("1-1", "BLOCKER"), one_stop("1-2", "OK"), one_stop("1-3", "BLOCKER")]
-    )
-    after = a_report([one_stop("1-1", "OK"), one_stop("1-2", "OK"), one_stop("1-3", "BLOCKER")])
-
-    first, fixed = film(before)["bays"], film(after, before)["bays"]
-    assert [(bay["kind"], bay["mended"]) for bay in first] == [
-        ("shut", False),
-        ("open", False),
-        ("shut", False),
-    ]
-    assert [(bay["kind"], bay["mended"]) for bay in fixed] == [
-        ("open", True),
-        ("open", False),
-        ("shut", False),
-    ]
