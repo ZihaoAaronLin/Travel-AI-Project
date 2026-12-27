@@ -8,7 +8,7 @@ import {makeBanks} from './banks.js';
 import {STONE, makeBeam} from './beam.js';
 import {makeCity} from './city.js';
 import {plan, stand} from './colonnade.js';
-import {GLORY, dawnAt, wheel} from './dawn.js';
+import {GLORY, wheel} from './dawn.js';
 import {DUSK, LANDING, flightAt} from './flight.js';
 import {FLOOR, OBELISK, column, crowd, crown, disc, obelisk, pier, post, posts, shapeOf} from './orders.js';
 import {STATUE, preludeAt} from './prelude.js';
@@ -17,6 +17,7 @@ import {loadStatue} from './statue.js';
 import {makeTravertine} from './travertine.js';
 import {mix} from './track.js';
 import {makeVeil} from './veil.js';
+import {weatherAt} from './weather.js';
 
 const CLOSE = 33; // 正对着一站时，凑近一点
 const HORIZON = 0.115; // 镜头端平，画框往上移几成：柱子才根根笔直，天也留得多
@@ -115,40 +116,42 @@ export function makePiazza(stage) {
     {loose, power, cold, turn = 0, near = 0, aside = 0, dawn = 0, change = 1, dt = 0, fade = 0},
   ) {
     root.visible = true;
-    const [now, air] = [dawnAt(dawn), t < 0 ? preludeAt(t) : flightAt(t)];
-    const landed = t >= LANDING;
-    const world = air.world ?? 1; // 外面的世界亮着几成。特写里全黑，只有那盏灯
-    const turned = landed ? now.turned : air.sky; // 天转到哪了：落地那一刻是 0
-    // 飞进来的时候是黄昏，太阳在身后；落地以后往天亮走，太阳在前头
-    stage.setSky(landed ? now.altitude : air.altitude, landed ? 0 : Math.PI, t * 0.012 - turned * 3.2); // 时间快进，云也跟着飞
-    shared.uPole.value.set(...now.axis, turned);
-    shared.uMoonDir.value.set(...wheel([0, Math.sin(MOON), -Math.cos(MOON)], turned));
-    shared.uMoonlight.value.setRGB(0.8, 0.88, 1).multiplyScalar(now.moon * world);
+    const air = t < 0 ? preludeAt(t) : flightAt(t); // 镜头在哪
+    const now = weatherAt(t, dawn);
+    heavens(t, now);
     shared.uMist.value = 0.0016 + 0.0016 * air.level; // 高处看下去要透，站到水边才有雾
-    shared.uGaze.value = 0.55 * now.moon * world; // 天上多撒一层细星
-    if (landed) shared.uSunDir.value.set(0, Math.sin(now.high), -Math.cos(now.high)); // 就在月亮升起来的地方
-    stone.shine(now.line, now.sun);
-    stone.blush(landed ? 0 : air.dusk, world);
-    paint(glory, now.glory);
-    paint(dusk, landed ? 0 : air.dusk);
-    paint(black, 1 - world);
-    stage.stars.drift.uAmount.value = world;
-    stage.grade.uFade.value = fade;
-    stage.grade.uShake.value = 0;
-    stage.grade.uExposure.value = landed ? now.exposure : air.exposure;
-    arrange(loose);
-    // 天亮以后，堵死的那几间是背着光的一块黑，不用再打冷光；灯也不如夜里显眼了
-    stone.light(made, power.map(one => one * mix(1, 0.55, now.day)), cold.map(one => one * (1 - now.day))); // prettier-ignore
-    veil.show(change * world, now.sun);
-    city.evening.value = landed ? 1 - now.day * 1.6 : air.evening * world; // 天黑一片一片地亮，天亮一片一片地灭
     shared.uLanternCol.value.setRGB(0, 0, 0); // 别的幕里的河灯、碎银，都不在这儿
     stage.stars.show(false);
     stage.water.near.value = 15 * air.level; // 脚跟前的水静下来，字才看得清
+    stage.grade.uFade.value = fade;
+    stage.grade.uShake.value = 0;
+    arrange(loose);
+    // 天亮以后，堵死的那几间是背着光的一块黑，不用再打冷光；灯也不如夜里显眼了
+    stone.light(made, power.map(one => one * mix(1, 0.55, now.day)), cold.map(one => one * (1 - now.day))); // prettier-ignore
+    veil.show(change * now.world, now.sun);
     fly(air, turn, near, aside, 3 * now.day);
     stage.smear.follow(air.rush, dt);
     light(air);
     shine(t, now.sun * 0.55);
     if (t < 0 && fade > 0.99) rehearse();
+  }
+
+  // 天。now 见 weather.js
+  function heavens(t, now) {
+    stage.setSky(now.altitude, now.heading, t * 0.012 - now.turned * 3.2); // 时间快进，云也跟着飞
+    shared.uPole.value.set(...now.axis, now.turned);
+    shared.uMoonDir.value.set(...wheel([0, Math.sin(MOON), -Math.cos(MOON)], now.turned));
+    shared.uMoonlight.value.setRGB(0.8, 0.88, 1).multiplyScalar(now.moon);
+    shared.uGaze.value = 0.55 * now.moon; // 天上多撒一层细星
+    if (!now.heading) shared.uSunDir.value.set(0, Math.sin(now.high), -Math.cos(now.high)); // 太阳从月亮升起来的地方出来
+    paint(glory, now.glory);
+    paint(dusk, now.dusk);
+    paint(black, 1 - now.world);
+    stone.blush(now.dusk, now.world);
+    stone.shine(now.line, now.sun);
+    stage.stars.drift.uAmount.value = now.world;
+    city.evening.value = now.evening; // 天黑一片一片地亮，天亮一片一片地灭
+    stage.grade.uExposure.value = now.exposure;
   }
 
   // 雕像、影子、景深、动态模糊，头一次用到都要顿一下。趁开头这几帧全黑，先空跑一遍，切到那个镜头时就不卡了

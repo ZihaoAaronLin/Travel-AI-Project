@@ -219,6 +219,13 @@ export function makeSound(ctx, piano = new Map()) {
       air(at, {len: 2.2, gain: 0.2, from: 120, to: 2400, q: 0.7, attack: 0.6});
       roll('D#2 D#3 A#3 D#4 A#4 D#5 A#5 D#6 D#7', at + 0.1, {gap: 0.13, loud: 0.26, swell: 0.018, hold: 3.2});
     },
+    // 俯冲：一阵大风，底下一个很低的八度托着
+    dive(at) {
+      air(at, {len: 4.6, gain: 0.62, from: 80, to: 760, q: 0.5, attack: 0.5});
+      roll('G#1 D#2 G#2', at + 0.3, {gap: 0.05, loud: 0.34, hold: 4.4, wet: 0.6});
+    },
+    // 《钟》里那个高音升 D，上下八度一起，很轻
+    bell: at => roll('D#6 D#7', at, {gap: 0.012, loud: 0.22, hold: 1.6, wet: 0.66}),
     rest(at) {
       roll('G#2 D#3 B3 D#4 G#4', at, {gap: 0.09, loud: 0.42, hold: 5});
     },

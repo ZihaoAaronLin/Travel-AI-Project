@@ -7,6 +7,7 @@ import {clamp, mix, ramp, smooth} from './track.js';
 const LAMP = {open: 1, twin: 0.7, mist: 0.36}; // 进得去的灯全亮；同名没选的半亮；说不准的只有一点光；其余是黑的
 const TURN = 3.2; // 转身多快
 const PLUNGE = 1.1; // 第几秒开始俯冲
+const BELLS = [4.2, 3.4, 2.7, 2.1, 1.6, 1.18, 0.83, 0.54, 0.28]; // 收拢前几秒各敲一声小铃，越来越密
 const GAZE = 2.6; // 落到圆心以后，在月下站几秒，天才开始亮
 
 // piazza：布景；play：放声音；on：把每一站在屏幕上的位置告诉页面
@@ -106,8 +107,10 @@ export function makeVisit(piazza, play, on) {
     return smooth(ramp(dawn, 0, 1.5)) * (1 - smooth(ramp(dawn, LASTS - 5, LASTS - 1)));
   }
 
-  // 特写一个镜头一个低音，俯冲时一阵风，四排收拢时一个和弦；收回去一间，响一声
-  const cues = [...CUES, [PLUNGE, 'leap'], [piazza.WALK - 0.9, 'rest']]; // prettier-ignore
+  // 特写一个镜头一个低音，俯冲时一阵风，冲过来的路上小铃越敲越密，四排收拢时一个和弦；收回去一间，响一声
+  const close = piazza.WALK - 0.9;
+  const bells = BELLS.map(before => [close - before, 'bell']);
+  const cues = [...CUES, [PLUNGE, 'dive'], ...bells, [close, 'rest']].sort(([a], [b]) => a - b); // prettier-ignore
   function ring() {
     if (heard < cues.length && t > cues[heard][0]) play(cues[heard++][1]);
     const back = (line, n) => was?.loose[n] > 0 && kindAt(line) !== 'shut' && t > slides(line, n) + 1.2;
@@ -124,7 +127,7 @@ export function makeVisit(piazza, play, on) {
   // 点一下：特写里就跳到起飞，跳过去的那几声不补；飞的时候就快进到落地
   function hurry() {
     if (t >= 0) return (haste = t < piazza.WALK ? 4 : 1);
-    [t, born, heard] = [0, 0, CUES.length];
+    [t, born, heard] = [0, 0, cues.filter(([at]) => at < 0).length];
   }
 
   return {

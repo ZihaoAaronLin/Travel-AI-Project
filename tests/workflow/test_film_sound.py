@@ -64,7 +64,7 @@ console.log(JSON.stringify({offers, last, idle, opening: music, cues}));
 
 # 放映机会叫到的每一种声音，见 player.js 和 script.js
 CUES = "rise near open lock shut leap mist twin ghost night rest finale read pull turn".split()
-CUES += "dark fold hand face word lift".split()  # 黑场特写，见 prelude.js
+CUES += "dark fold hand face word lift dive bell".split()  # 进柱廊的片头，见 visit.js
 
 
 @pytest.fixture(scope="module")

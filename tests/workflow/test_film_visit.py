@@ -165,16 +165,28 @@ def test_one_chord_as_the_columns_close_up(visit):
     # 走到圆心响一声就够。原地换一份行程，人没动，不响
     [walked] = visit("open", start="far", look=[7])
     [stayed] = visit("open", start="here", look=[1])
-    assert (walked["played"], stayed["played"]) == (
-        ["leap", "rest"],
-        [],
-    )  # 俯冲一阵风，收拢一个和弦
+    assert stayed["played"] == []
+    # 俯冲一阵风，收拢一个和弦，中间只有小铃；小铃停在和弦前面
+    assert [name for name in walked["played"] if name != "bell"] == ["dive", "rest"]
+    assert walked["played"][-1] == "rest"
 
 
 def test_hurrying_gets_you_there_sooner(visit):
     soon, later = visit("open", start="far", steps=[[0.5, "hurry", None]], look=[2, 3])
     assert soon["t"] > 5.2
     assert later["t"] - soon["t"] == pytest.approx(1)  # 到了就恢复平常的快慢
+
+
+def test_the_bell_rings_faster_and_faster_until_you_land(visit):
+    # 冲过来的路上，《钟》里那个高音一声比一声密，停在四排并成一排的那一刻
+    looks = frames(0, 5.5)
+    counts = [now["played"].count("bell") for now in visit("open", start="far", look=looks)]
+    rung = [t for t, a, b in zip(looks[1:], counts, counts[1:], strict=False) if b > a]
+    gaps = [b - a for a, b in itertools.pairwise(rung)]
+
+    assert len(rung) >= 6
+    assert gaps[-1] < gaps[0] / 2
+    assert all(b <= a + 0.051 for a, b in itertools.pairwise(gaps))  # 每 0.05 秒才看一眼
 
 
 def test_the_close_ups_come_first_and_only_once(visit):
@@ -201,7 +213,7 @@ def test_one_click_skips_the_close_ups(visit):
     assert 0 <= soon["t"] < 0.3
     assert soon["fade"] > 0.8  # 从黑里亮起来，不是硬切
     assert later["t"] - soon["t"] == pytest.approx(0.8)  # 跳到起飞，不是连飞也快进
-    assert soon["played"] == later["played"] == ["dark"]  # 跳过去的那几声不补
+    assert not set(later["played"]) & {"fold", "hand", "face", "word", "lift"}  # 跳过去的那几声不补
 
 
 def test_time_runs_fast_only_while_the_sky_is_turning(visit):
@@ -262,4 +274,5 @@ def test_daylight_does_not_open_any_door(visit):
 
 def test_the_sunrise_is_heard_once(visit):
     [morning] = visit("open", start="far", look=[60])
-    assert morning["played"] == ["leap", "rest", "finale"]  # 月下是小调，日出是大调
+    chords = [name for name in morning["played"] if name in ("rest", "finale")]
+    assert chords == ["rest", "finale"]  # 月下是小调，日出是大调

@@ -8,8 +8,9 @@ body[data-flat][data-scene=board] :is(#stage,#hud){display:none}
 /* 压暗的两层垫在字底下，右上角的按钮要在最上面，不然点不到 */
 body[data-scene=board] #hud{z-index:auto}
 body[data-scene=board] #hud::before,body[data-scene=board] #hud::after{z-index:1}
-body[data-scene=board] #hud::before{opacity:calc(1 - .72*var(--day,0));transition:opacity .9s}
-body[data-scene=board][data-flying] #hud::before{opacity:0}
+body[data-scene=board] #hud::before,body[data-scene=board] #hud::after{transition:opacity .9s}
+body[data-scene=board] #hud::before{opacity:calc(1 - .72*var(--day,0))}
+body[data-scene=board][data-flying] #hud::before,body[data-scene=board][data-flying] #hud::after{opacity:0} /* 片头里没有字，黑就要黑透 */
 body[data-scene=board] #tools{z-index:4;text-shadow:0 0 5px var(--night),0 0 12px var(--night),0 0 26px var(--night)}
 main{display:flex;flex-direction:column;align-items:center}
 

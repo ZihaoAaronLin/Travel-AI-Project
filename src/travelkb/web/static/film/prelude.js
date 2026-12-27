@@ -8,6 +8,7 @@ import {mix, ramp, smooth} from './track.js';
 export const STATUE = 200; // 雕像立在多高的地方：离柱廊远远的，灯照着它，别的什么也照不到
 const IVORY = [1, 0.94, 0.85]; // 灯的颜色
 
+// 两种报位置的办法：绕着柱廊的圆心，第几度、多远、多高；在雕像旁边，左右、高低、前后
 const round = (degrees, far, high) => [Math.sin((degrees * Math.PI) / 180) * far, high, -Math.cos((degrees * Math.PI) / 180) * far]; // prettier-ignore
 const beside = (x, y, z) => [x, y + STATUE, z];
 
@@ -107,27 +108,38 @@ export function preludeAt(t) {
   return pulled > 0 ? pull(now, start, pulled) : now;
 }
 
-// 一下拉开：离圆心的远近按倍数涨，看着才是匀匀地往后退，不是先慢后快地弹出去。
-// 镜头一路咬住那行字：字离画面正中偏多少度，从特写里的样子慢慢换成起飞时的样子
+// 一下拉开，从圆盘上的特写退到起飞的地方。pulled：拉开了几成
 function pull(now, start, pulled) {
   const u = pulled ** 3 * (pulled * (pulled * 6 - 15) + 10); // 两头都是慢慢起、慢慢停
-  const [far, away] = [size(now.eye), size(start.eye)];
-  const way = between([now.eye.map(v => v / far), start.eye.map(v => v / away)], u);
-  const long = Math.exp(mix(Math.log(far), Math.log(away), u));
-  const eye = way.map(v => (v * long) / size(way));
-  const off = ({eye: from, look}) => angles(less(look, from)).map((v, i) => v - angles(less(WORDS, from))[i]);
-  const [yaw, pitch] = between([off(now), off(start)], u).map((v, i) => v + angles(less(WORDS, eye))[i]);
-  const reach = mix(size(less(now.look, now.eye)), size(less(start.look, start.eye)), u);
-  const ahead = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
-  const lamp = {...now.lamp, color: now.lamp.color.map(one => one * (1 - smooth(ramp(pulled, 0.1, 0.62))))};
+  const eye = recede(now.eye, start.eye, u);
+  const dimmer = 1 - smooth(ramp(pulled, 0.1, 0.62));
   return {
     ...now,
-    ...{eye, look: eye.map((v, i) => v + ahead[i] * reach), lamp},
+    ...{eye, look: hold(now, start, eye, u)},
     fov: mix(now.fov, start.fov, u),
+    lamp: {...now.lamp, color: now.lamp.color.map(one => one * dimmer)},
     world: smooth(ramp(pulled, 0, 0.85)),
     rush: smooth(ramp(pulled, 0, 0.15)),
-    focus: {far: now.focus.far * (long / far), open: now.focus.open * (1 - smooth(ramp(pulled, 0, 0.35)))},
+    focus: {
+      far: now.focus.far * (size(eye) / size(now.eye)),
+      open: now.focus.open * (1 - smooth(ramp(pulled, 0, 0.35))),
+    },
   };
+}
+// 从 a 退到 b。离圆心的远近按倍数涨，不按米数涨，看着才是匀匀地往后退，不是先慢后快地弹出去
+function recede(a, b, u) {
+  const far = Math.exp(mix(Math.log(size(a)), Math.log(size(b)), u));
+  const way = between([a, b].map(v => v.map(one => one / size(v))), u); // prettier-ignore
+  return way.map(one => (one * far) / size(way));
+}
+// 镜头一路咬住圆盘上那行字：字离画面正中偏多少，从特写里的样子慢慢换成起飞时的样子。返回该看着哪一点
+function hold(now, start, eye, u) {
+  const off = ({eye: from, look}) => less(angles(less(look, from)), angles(less(WORDS, from)));
+  const words = angles(less(WORDS, eye));
+  const [yaw, pitch] = between([off(now), off(start)], u).map((v, i) => v + words[i]);
+  const ahead = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+  const reach = mix(size(less(now.look, now.eye)), size(less(start.look, start.eye)), u);
+  return eye.map((v, i) => v + ahead[i] * reach);
 }
 const size = v => Math.hypot(...v);
 const less = (a, b) => a.map((v, i) => v - b[i]);
