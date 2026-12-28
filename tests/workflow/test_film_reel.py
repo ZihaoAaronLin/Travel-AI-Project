@@ -1,4 +1,4 @@
-"""片头那几个镜头：夜里从台伯河走进圣彼得广场。
+"""片头那几个镜头：黑里的天使、大教堂正面、中殿的拱顶、仰头看柱廊、地上的石盘。
 
 镜头之间都从黑里过，所以换照片看不出剪口；每一刻画面四角都得落在照片里面，不许露出照片的边。
 """
@@ -27,17 +27,11 @@ function spot(now, x, y, aspect) {
   const open = Math.tan(now.fov * rad / 2), [px, py] = [x * open * aspect, y * open];
   const [c, s] = [Math.cos(now.roll * rad), Math.sin(now.roll * rad)];
   let [dx, dy, dz] = [px * c - py * s, px * s + py * c, 1];
-  const [yaw, up] = now.turn.map(one => one * rad);
+  const up = now.tilt * rad;
   [dy, dz] = [dy * Math.cos(up) + dz * Math.sin(up), dz * Math.cos(up) - dy * Math.sin(up)];
-  [dx, dz] = [dx * Math.cos(yaw) + dz * Math.sin(yaw), dz * Math.cos(yaw) - dx * Math.sin(yaw)];
-  const {low = 1e5, high = 1e5, side = 1e5, far} = now.at;
   const [ex, ey, ez] = now.eye;
-  const [down, up_] = [Math.min(dy, -1e-9), Math.max(dy, 1e-9)];
-  const wall = ((dx > 0 ? side : -side) - ex) / dx;
-  const hits = [(far - ez) / dz, (-low - ey) / down, (high - ey) / up_, wall];
-  const t = Math.min(...hits.filter(one => one > 0));
-  const [X, Y, Z] = [ex + dx * t, ey + dy * t, ez + dz * t];
-  return [X / Z * long + cx, (-Y / Z * long + cy) / tall];
+  const t = (now.far - ez) / dz;
+  return [(ex + dx * t) / now.far * long + cx, (-(ey + dy * t) / now.far * long + cy) / tall];
 }
 const frames = Array.from({length: Math.ceil(REEL * 30)}, (_, i) => {
   const t = -REEL + i / 30, now = reelAt(t);
@@ -65,6 +59,11 @@ def told(tmp_path_factory):
 def test_it_is_longer_than_the_old_opening(told):
     # Aaron：开头片子可以更长一点。原来是十秒特写加九秒飞行
     assert 18 < told["REEL"] < 30
+
+
+def test_the_castle_is_not_in_it(told):
+    # Aaron：「前两幕的圣天使城堡不好看，拉低了整体的高级感。删掉。」
+    assert told["PHOTOS"] == ["angel", "front", "nave", "above", "disc"]
 
 
 def test_every_photo_is_there(told):
@@ -103,11 +102,11 @@ def test_the_camera_never_jerks_within_a_shot(told):
 
 
 def test_every_cut_falls_on_a_new_chord(told):
-    # 片头弹的是《钟》的前半句，一秒一个音，24 个音就是 24 秒。左手一换和弦，镜头就切
+    # 片头弹的是《钟》的前半句，一秒一个音，24 个音就是 24 秒。换镜头的时候，左手也正好换和弦
     starts = [f["t"] for a, f in itertools.pairwise(told["frames"]) if a["shot"] != f["shot"]]
     assert len(starts) == len(told["PHOTOS"]) - 1
-    for start, chord in zip(starts, told["chords"], strict=False):
-        assert start == pytest.approx(chord, abs=1 / 29)
+    for start in starts:
+        assert min(abs(start - chord) for chord in told["chords"]) < 1 / 29
     assert told["notes"][0] == pytest.approx(-told["REEL"])
     assert len(told["notes"]) == 24
     assert -told["notes"][-1] == pytest.approx(told["REEL"] / 24)  # 最后一个音响完，正好起飞

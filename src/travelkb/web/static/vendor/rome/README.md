@@ -8,8 +8,6 @@
 | `centre` `wall` `lantern` `fountain` | [Fuente plaza de San Pedro, 2022-09-14, DD 16-18 HDR](https://commons.wikimedia.org/wiki/File:Fuente_plaza_de_San_Pedro,_Ciudad_del_Vaticano,_2022-09-14,_DD_16-18_HDR.jpg) | Diego Delso, delso.photo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `side`，`centre` 门楣上那行字 | [Plaza de San Pedro, 2022-09-14, DD 25-27 HDR](https://commons.wikimedia.org/wiki/File:Plaza_de_San_Pedro,_Ciudad_del_Vaticano,_2022-09-14,_DD_25-27_HDR.jpg) | Diego Delso, delso.photo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `dome` `saints` `obelisk` | [Rome from St Peter's Basilica](https://commons.wikimedia.org/wiki/File:Rome_from_St_Peter%27s_Basilica.jpg) | Lonni Besançon | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) |
-| `river` | [Castillo de Sant'Angelo, 2022-09-14, DD 55-57 HDR](https://commons.wikimedia.org/wiki/File:Castillo_de_Sant%27Angelo,_Roma,_Italia,_2022-09-14,_DD_55-57_HDR.jpg) | Diego Delso, delso.photo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `bridge` | [Castillo de Sant'Angelo, 2022-09-14, DD 64-66 HDR](https://commons.wikimedia.org/wiki/File:Castillo_de_Sant%27Angelo,_Roma,_Italia,_2022-09-14,_DD_64-66_HDR.jpg) | Diego Delso, delso.photo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `angel` | [Puente Sant'Angelo, 2022-09-16, DD 08](https://commons.wikimedia.org/wiki/File:Puente_Sant%27Angelo,_Roma,_Italia,_2022-09-16,_DD_08.jpg) | Diego Delso, delso.photo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `front` | [Basílica de San Pedro, 2022-09-14, DD 19-21 HDR](https://commons.wikimedia.org/wiki/File:Bas%C3%ADlica_de_San_Pedro,_Ciudad_del_Vaticano,_2022-09-14,_DD_19-21_HDR.jpg) | Diego Delso, delso.photo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | `nave` | [Basílica de San Pedro, 2022-09-17, DD 03-05 HDR](https://commons.wikimedia.org/wiki/File:Bas%C3%ADlica_de_San_Pedro,_Ciudad_del_Vaticano,_2022-09-17,_DD_03-05_HDR.jpg) | Diego Delso, delso.photo | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
@@ -25,7 +23,7 @@
 - `wall`：柱子之间望出去的那道老城墙。被柱子挡住的地方拿两边露出来的补，再左右翻着接下去。
 - `fountain`：喷泉单独取下来。底座左边那块浮雕换成了右边那块的镜像。
 - `dome`：前景那排圣像、方尖碑、北边的喷泉单独取下来（`saints`、`obelisk`）；南边的工地帐篷和横幅，拿北边对称的地方补；广场上的人抹掉。
-- `bridge`：左边走动的人，用右边栏杆的镜像盖住；桥那头站着的几个人抹掉了，门洞照上半截往下补。`angel`：抠掉蓝天，调成夜里。`above`、`disc`：调成夜里。`river`、`front`、`nave`：只缩小。
+- `angel`：抠掉蓝天，调成夜里。`above`、`disc`：调成夜里。`front`、`nave`：只缩小。
 
 ## 每样东西在哪儿，是怎么推出来的
 
