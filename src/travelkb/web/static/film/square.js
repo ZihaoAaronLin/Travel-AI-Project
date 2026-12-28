@@ -116,8 +116,9 @@ export function makeSquare(stage, maps) {
   const wall = put(arc(WALL.far, WALL.low, WALL.high), makeWall(own));
   put(gallery(), stone);
   root.add(hidden(stone));
-  put(bowl(), makePaving(own, {NORTH: 1}));
-  const far = put(bowl(), makePaving(own, {SOUTH: 1})); // 广场南半边，照着北边翻过去
+  const floor = bowl();
+  put(floor, makePaving(own, {NORTH: 1}));
+  const far = put(floor, makePaving(own, {SOUTH: 1})); // 广场南半边，照着北边翻过去
   far.scale.z = -1;
   far.position.z = 2 * ACROSS;
   put(apron(), makePaving(own, {APRON: 1}));

@@ -3,7 +3,7 @@
 import {Color, Vector3} from '../vendor/three.js';
 import {LANDING, LENS, arriveAt} from './arrive.js';
 import {GLORY, NIGHT, dawnAt} from './dawn.js';
-import {loadPhotos} from './photos.js';
+import {fetchPhotos, loadPhotos} from './photos.js';
 import {makePlates} from './plates.js';
 import {PHOTOS, reelAt} from './reel.js';
 import {SCENERY, makeSquare} from './square.js';
@@ -16,6 +16,7 @@ const FEET = [25, -1.22]; // 站名写在哪儿：离石盘几米、比眼睛低
 const LEAST = 0.6; // 落地以后，左右至少看得见这么开（正切）：窗口窄的时候镜头放宽，站名才不会被切掉
 const MOST = 0.47; // 起飞的时候，左右至多看这么开：再宽就看到照片的边了
 const INDOORS = {outdoors: false, haze: false, floor: null}; // 放片头照片的时候，天和星星都不用画
+const NEEDED = [...SCENERY, ...PHOTOS];
 
 export function makePiazza(stage) {
   const {shared, camera} = stage;
@@ -28,7 +29,7 @@ export function makePiazza(stage) {
     wanted ||= now;
     if (begun) return;
     begun = true;
-    loadPhotos([...SCENERY, ...PHOTOS], map => stage.renderer.initTexture(map), () => wanted).then(set, () => (broken = true)); // prettier-ignore
+    loadPhotos(NEEDED, stage.renderer, () => wanted).then(set, () => (broken = true));
   }
   function set(maps) {
     square = makeSquare(stage, maps);
@@ -118,6 +119,7 @@ export function makePiazza(stage) {
     plates?.hide();
   }
   return {
+    fetch: () => fetchPhotos(NEEDED),
     load,
     show,
     hide,

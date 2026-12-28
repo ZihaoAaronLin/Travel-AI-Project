@@ -23,6 +23,8 @@ import {makeWorks} from './works.js';
 
 const OUT = 2.55; // 模型回来以后，字被吸进钟里要几秒
 const AHEAD = 0.25; // 开场的音提前几秒排给声卡
+const QUIET = 2; // 画面动起来几秒以后，去拿柱廊要用的照片
+const CALM = 9; // 几秒以后开场放稳了，再一点一点搬进显卡
 
 // canvas：画在哪；curtain：盖在画面上的黑幕；on：发生了什么就叫哪个
 export function makePlayer(canvas, curtain, on) {
@@ -51,7 +53,6 @@ export function makePlayer(canvas, curtain, on) {
   };
   let running = true;
   warm();
-  setTimeout(piazza.load, 9000); // 柱廊要用的照片，等开场放稳了再在后台慢慢载
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     running = false;
@@ -498,11 +499,18 @@ export function makePlayer(canvas, curtain, on) {
   const DRAW = {landing: drawLanding, film: drawFilm, hall: drawHall, works: drawWorks, piazza: drawPiazza};
   function draw(dt) {
     S.clock += dt;
+    prepare();
     const soft = 1 - Math.exp(-dt * 1.8);
     S.look = {x: mix(S.look.x, S.pointer.x, soft), y: mix(S.look.y, S.pointer.y, soft)};
     if (['landing', 'film'].includes(S.mode)) stage.stroke(S.touched, S.pointer); // 划过水面，漾开一圈
     DRAW[S.mode](dt);
     S.touched = S.pointer;
+  }
+
+  // 封面在放片子的时候，这里一帧都不画，S.clock 也停着：显卡只管片子，别的活一点都不给
+  function prepare() {
+    if (S.clock > QUIET) piazza.fetch();
+    if (S.clock > CALM) piazza.load();
   }
 
   let before = 0;
