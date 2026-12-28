@@ -5,7 +5,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/index.py": {
-      "maxDuration": 180,
+      "maxDuration": 300,
       "excludeFiles": "{.claude,eval,notes,public,scripts,src/travelkb/web/static,tests}/**"
     }
   },

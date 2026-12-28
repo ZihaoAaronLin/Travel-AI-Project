@@ -78,6 +78,8 @@
 uv run python scripts/try_deepseek.py
 ```
 
+以后换模型、改指令之前，加上 `--exam` 考一套抄表格的小考，看它抄得对不对。
+
 1. 在 [vercel.com](https://vercel.com) 选 Add New、Project，导入这个仓库。Environment Variables 里填 `DEEPSEEK_API_KEY`，然后 Deploy
 2. 第一次部署的是 `main`，上面还没有代码，打开是空的。到 Settings、Environments、Production，把 Branch Tracking 换成开发分支，
    再到 Deployments 里重新部署一次。以后每次推送都会自己更新

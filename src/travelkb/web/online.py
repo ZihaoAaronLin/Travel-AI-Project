@@ -43,8 +43,10 @@ class Slip(BaseModel):
 
 
 class OnlineDesk(Desk):
-    def __init__(self, llm: Llm, today: Callable[[], dt.date], online: Online):
-        super().__init__(llm, today)
+    def __init__(
+        self, llm: Llm, today: Callable[[], dt.date], online: Online, planner: Llm | None = None
+    ):
+        super().__init__(llm, today, planner)
         self._online = online
 
     async def improve(self, request: Request) -> JSONResponse:

@@ -124,6 +124,19 @@ def test_the_steps_still_begin_with_the_model(machine):
     assert "抄" in fixed["steps"][0]["what"]
 
 
+def test_copying_and_planning_may_be_two_models(pois, llm):
+    # 抄表格要快、要稳，改行程要会想，线上各用各的
+    planner = FakeLlm()
+    online = Online(secret=SECRET, ready={}, gate=Gate())
+    server = build_server(pois, clock=lambda: NOW)
+    app = create_app(server, llm, today=lambda: TODAY, online=online, planner=planner)
+    with TestClient(app) as http:
+        fixed = improve(http, new_audit(http)).json()
+
+    assert fixed["improved"]["report"]["counts"]["BLOCKER"] == 0
+    assert (llm.asked, planner.asked) == (["抄"], ["改"])
+
+
 # ---- 票改不了 ----
 
 

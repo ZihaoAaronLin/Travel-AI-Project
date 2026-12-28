@@ -58,8 +58,9 @@ class Audit:
 class Desk:
     """存着这次打开以来的每份核验。只有一个人用，放在内存里就够，关掉就没了。"""
 
-    def __init__(self, llm: Llm, today: Callable[[], dt.date]):
-        self._llm, self._today = llm, today
+    def __init__(self, llm: Llm, today: Callable[[], dt.date], planner: Llm | None = None):
+        """llm 抄表格；planner 出主意改行程，不给就还是同一个。"""
+        self._llm, self._planner, self._today = llm, planner or llm, today
         self._audits: dict[str, Audit] = {}
         self.client: Client | None = None
 
@@ -89,7 +90,7 @@ class Desk:
         audit = await self._find(request)
         if audit.report is None:  # 线上：票上没有结论，重新核一遍
             audit.report = await self._check(audit, audit.choices)
-        audit.improved = await improve(audit.report, self._llm, self.client, audit.log.append)
+        audit.improved = await improve(audit.report, self._planner, self.client, audit.log.append)
         return self._answer(audit)
 
     # ---- 线上有自己做法的三步 ----

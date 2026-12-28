@@ -41,5 +41,6 @@ online = Online(
     gate=Gate(),
 )
 # 模型哪天改了名，在环境变量里换，不用改代码
-llm = functools.partial(ask_deepseek, key=KEY, model=os.environ.get("DEEPSEEK_MODEL") or MODEL)
-app = create_app(mcp, llm, today, sample=SAMPLE, online=online)
+copy = functools.partial(ask_deepseek, key=KEY, model=os.environ.get("DEEPSEEK_MODEL") or MODEL)
+plan = functools.partial(copy, think=True)
+app = create_app(mcp, copy, today, sample=SAMPLE, online=online, planner=plan)

@@ -55,8 +55,8 @@ def fake():
     server.shutdown()
 
 
-def ask(fake, key=KEY):
-    return ask_deepseek("只抄，不判断。", "10/5 示例教堂", SCHEMA, key=key, url=fake.url)
+def ask(fake, key=KEY, **more):
+    return ask_deepseek("只抄，不判断。", "10/5 示例教堂", SCHEMA, key=key, url=fake.url, **more)
 
 
 def test_a_good_answer_comes_back_as_it_is(fake):
@@ -86,6 +86,24 @@ def test_it_asks_for_json_and_sets_a_ceiling(fake):
     assert sent["response_format"] == {"type": "json_object"}
     assert "JSON" in sent["messages"][0]["content"]  # 不提 JSON 这个词，它会一直吐空格
     assert 0 < sent["max_tokens"] <= 10_000
+
+
+def test_copying_does_not_think_and_never_varies(fake):
+    # 真考过：抄表格用不着思考，一秒半就好；温度是 0，同一份行程每次抄出来都一样
+    fake.says(json.dumps(GOOD))
+    ask(fake)
+    _, sent = fake.asked[0]
+    assert sent["thinking"] == {"type": "disabled"}
+    assert sent["temperature"] == 0
+
+
+def test_planning_gets_to_think(fake):
+    # 真改过：不思考的时候会把四站全塞进一天，还有一次三轮都没改完
+    fake.says(json.dumps(GOOD))
+    ask(fake, think=True)
+    _, sent = fake.asked[0]
+    assert sent["thinking"] == {"type": "enabled"}
+    assert sent["max_tokens"] > 10_000  # 想的那些字也算在里面，给少了会说到一半断掉
 
 
 def test_the_key_travels_only_in_the_header(fake):

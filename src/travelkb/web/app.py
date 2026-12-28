@@ -55,9 +55,13 @@ def create_app(
     sample: str = "",
     photos: Path | None = None,
     online: Online | None = None,
+    planner: Llm | None = None,
 ) -> Starlette:
-    """photos：放自己拍的东西的文件夹，不进仓库。里面有 cover.mp4 之类的片子，就放在封面上。"""
-    desk = OnlineDesk(llm, today, online) if online else Desk(llm, today)
+    """photos：放自己拍的东西的文件夹，不进仓库。里面有 cover.mp4 之类的片子，就放在封面上。
+
+    planner：出主意改行程用的模型。不给就和抄表格的是同一个。
+    """
+    desk = OnlineDesk(llm, today, online, planner) if online else Desk(llm, today, planner)
 
     @asynccontextmanager
     async def lifespan(app: Starlette):

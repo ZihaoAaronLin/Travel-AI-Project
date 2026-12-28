@@ -24,8 +24,20 @@ FORMAT = "\n只输出一个 JSON 对象，别的什么都不写。它要符合�
 TRUSTED = ssl.create_default_context(cafile=certifi.where())
 
 
+# 真跑过才定的（2026-12-28）：抄表格不用想，温度 0，一秒半，同一份每次抄得一样；
+# 改行程要想，不想的时候会把四站全塞进一天。想的那些字也算进 max_tokens，要多给一些
+QUICK = {"thinking": {"type": "disabled"}, "temperature": 0, "max_tokens": 8000}
+THINK = {"thinking": {"type": "enabled"}, "max_tokens": 20000}
+
+
 def ask_deepseek(
-    instructions: str, text: str, schema: dict, key: str, model: str = MODEL, url: str = URL
+    instructions: str,
+    text: str,
+    schema: dict,
+    key: str,
+    model: str = MODEL,
+    url: str = URL,
+    think: bool = False,
 ) -> dict:
     """指令和格式放系统提示，text 单独成为用户消息：贴来的资料不和指令混在一起。"""
     if not key:
@@ -38,8 +50,7 @@ def ask_deepseek(
             {"role": "user", "content": text},
         ],
         "response_format": {"type": "json_object"},
-        "thinking": {"type": "disabled"},  # 照抄用不着长考，关掉快得多
-        "max_tokens": 8000,
+        **(THINK if think else QUICK),
     }
     for _ in range(TRIES):
         answer = _parse(_post(asked, key, url))
