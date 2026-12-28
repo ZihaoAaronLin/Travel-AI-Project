@@ -13,8 +13,9 @@
 - 全部在 `claude/intelligent-mendel-d5gpf8` 分支，已推送；main 上只有最初那一次提交。999 条测试通过，15 条跳过
 
 **等 Aaron**
-1. 封面那段延时摄影能不能公开。现在只在 Aaron 电脑的 photos/ 里；能公开就放进仓库，拉下来就有，网上也有
-2. 上线：照 README「放到网上」先试 DeepSeek，再在 Vercel 里导入、填密钥、换分支、绑域名
+1. 封面那段延时摄影能不能公开。现在只在 Aaron 电脑的 photos/ 里；能公开就放进仓库，网上也有，不能的话网上从月下的江开始。
+   修清楚的那份发过去了，在 Mac 上看清不清楚、还卡不卡
+2. 上线：照 README「放到网上」在 Vercel 里导入、填密钥、换分支、绑域名。换好分支要有一次新的推送才会部署，Aaron 说一声 CC 就推
 3. 没审过的测试 301 条，都在 tests/workflow：test_film_*、test_page_*、test_opening_score、test_almanac、test_web_show、test_web_cover、
    test_online、test_deepseek、test_try_deepseek。
    旧柱廊的五个测试文件是 CC 没先问就删的，已经告诉 Aaron
