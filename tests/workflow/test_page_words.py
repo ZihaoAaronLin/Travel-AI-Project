@@ -60,6 +60,15 @@ def test_the_summary_says_the_worst_first(words):
     assert rest == "另外 1 处要你选，1 处无法核验，3 处没问题"
 
 
+def test_when_stops_crowd_together_the_ones_to_change_are_written_first(words):
+    # 四十站挤在一屏里，时刻会叠成一团。写不下的先让，但进不去的那一站一定写着
+    spots = [[0, "OK"], [20, "BLOCKER"], [60, "OK"], [90, "OK"], [110, "UNKNOWN"]]
+    [shown, roomy] = words("fitting", spots, [[0, "OK"], [60, "OK"], [120, "OK"]])
+
+    assert shown == [False, True, False, False, True]
+    assert roomy == [True, True, True]  # 排得开就一个都不少
+
+
 def test_every_font_on_the_page_is_ours_to_ship():
     asked = {
         name

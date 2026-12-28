@@ -19,13 +19,12 @@ main{display:flex;flex-direction:column;align-items:center}
 /* 飞进来的时候上下各压一道黑边，像在看电影；落到圆心，黑边收走，字才出来 */
 #vista::before,#vista::after{content:"";position:absolute;left:0;right:0;z-index:2;height:11.5vh;background:#000;pointer-events:none;transition:transform 1.4s .1s cubic-bezier(.6,0,.2,1)}
 #vista::before{top:0;transform-origin:top}
-#vista::after{bottom:0;transform-origin:bottom}
-#vista.near::before{transform:translateY(-100%)}
-#vista.near::after{transform:translateY(100%)}
+#vista::after{top:88.5vh;transform-origin:bottom} /* 照窗口的高度放：窗口比 520 矮的时候，第一屏比窗口高 */
+#vista.near::before,#vista.near::after{transform:scaleY(0)}
 body[data-flat] #vista::before,body[data-flat] #vista::after{display:none}
-/* 开头的特写里只有这一句，从虚到实淡出来。--said 是淡出来几成，见 film/prelude.js */
-#motto{position:absolute;left:0;right:0;top:25%;margin:0;text-align:center;font-size:clamp(24px,4.6vh,46px);line-height:1.5;letter-spacing:.3em;text-indent:.3em;opacity:var(--said,0);filter:blur(calc((1 - var(--said,0))*6px));pointer-events:none}
-#skip{position:absolute;right:var(--edge);bottom:calc(5.75vh - 18px);z-index:3;min-height:36px;padding:0 6px;border:0;font-size:14px;letter-spacing:.14em;color:var(--dim);opacity:0;visibility:hidden;transition:opacity .8s 1.6s,visibility 0s 1.6s} /* 躲在底下那道黑边里 */
+/* 踏上石盘，四排柱子并成一排的那一刻，只有这一句，从虚到实淡出来。--said 是淡出来几成，见 film/visit.js */
+#motto{position:absolute;left:0;right:0;top:71%;margin:0;text-align:center;font-size:clamp(24px,4.6vh,46px);line-height:1.5;letter-spacing:.3em;text-indent:.3em;opacity:var(--said,0);filter:blur(calc((1 - var(--said,0))*6px));pointer-events:none}
+#skip{position:absolute;right:var(--edge);top:calc(94.25vh - 18px);z-index:3;min-height:36px;padding:0 6px;border:0;font-size:14px;letter-spacing:.14em;color:var(--dim);opacity:0;visibility:hidden;transition:opacity .8s 1.6s,visibility 0s 1.6s} /* 躲在底下那道黑边里 */
 #vista.prelude #skip{opacity:.8;visibility:visible}
 #vista:not(.prelude) #skip{transition:opacity .3s,visibility 0s .3s}
 #bays{transition:opacity 1.1s}
@@ -33,7 +32,7 @@ body[data-flat] #vista::before,body[data-flat] #vista::after{display:none}
 #vista:not(.near) #bays{opacity:0;pointer-events:none}
 .bay{position:absolute;left:0;top:0;width:156px;min-height:0;margin-left:-78px;padding:9px 0 8px;border:0;text-align:center;line-height:1.4;letter-spacing:.02em;text-shadow:0 0 10px rgba(4,7,13,.95);isolation:isolate;transition:color .3s,opacity .4s;animation:arrive .9s .8s ease-out backwards} /* 原地换行程时，柱子滑开了，新的站名再出来 */
 .bay b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:lining-nums tabular-nums}
-.bay span{display:block;margin-top:5px;font-size:13.5px;color:var(--dim);text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;transition:color .3s,opacity .3s}
+.bay span{display:block;margin-top:5px;font-size:13px;color:var(--dim);text-wrap:balance;overflow-wrap:anywhere;transition:color .3s,opacity .3s}
 .bay[data-state=BLOCKER] b{color:var(--alarm)} /* 进得去的不用再写成金色：灯亮着，金字落在金色的倒影上反而看不清 */
 .bay::before{content:"";position:absolute;z-index:-1;inset:-14px -22px -12px;background:radial-gradient(closest-side,rgba(4,7,13,.74),rgba(4,7,13,.5) 45%,transparent)}
 .bay:hover:not(:disabled){color:inherit}
@@ -63,7 +62,7 @@ body[data-flat] #vista::before,body[data-flat] #vista::after{display:none}
 /* 放不动三维的机器：同一座柱廊画成平面图 */
 #drawing{position:absolute;left:0;top:0;width:100%;height:100%}
 #drawing circle{fill:var(--ivory);opacity:.62}
-#drawing .stray{fill:var(--alarm);opacity:.95}
+#drawing .gate{fill:none;stroke:var(--alarm);stroke-width:1.1;opacity:.95}
 #drawing .ray{fill:none;stroke:var(--gold);stroke-width:.16;opacity:.75}
 #drawing .ray.short{stroke:var(--alarm);opacity:.8}
 #drawing .ring{fill:none;stroke:var(--gold);stroke-width:.14;opacity:.6}
@@ -156,6 +155,9 @@ mark[data-state=BLOCKER]{color:var(--alarm);border-color:currentColor}
 mark:is([data-state=OK],[data-state=WARNING]){color:var(--gold);border-color:currentColor}
 mark:is([data-state=UNKNOWN],[data-state=NOT_FOUND],[data-state=NOT_IN_TEXT]){border-bottom-style:dotted}
 
+#credits{max-width:58em;margin:0 auto;padding:clamp(40px,8vh,90px) var(--edge) clamp(28px,5vh,56px);text-align:center;font-size:12.5px;line-height:2;color:var(--dim);text-wrap:balance}
+#credits a{color:inherit;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.25)}
+#credits a:hover{color:var(--ivory)}
 @media(max-width:760px){
   .pair,.steps .pair{grid-template-columns:78px minmax(0,1fr);column-gap:36px}
   .axis::before{left:96px}

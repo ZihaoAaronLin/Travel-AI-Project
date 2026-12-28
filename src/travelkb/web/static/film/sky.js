@@ -14,6 +14,7 @@ export function makeSky(shared) {
       uClock: {value: 0},
       uCover: {value: 0.5},
       uDim: {value: 1}, // 整片天再调暗多少
+      uBand: {value: 1}, // 银河那一带的微光留几成。灯火通明的城里看不见银河
       uTwin: {value: 1}, // 水里那轮月亮多亮
     },
     vertexShader: `
@@ -28,7 +29,7 @@ export function makeSky(shared) {
     ${COMMON}
     varying vec3 vDir;
     uniform vec3 uCloudLit, uCloudDark;
-    uniform float uClock, uCover, uDim, uTwin, uMirror, uPhase, uGaze;
+    uniform float uClock, uCover, uDim, uBand, uTwin, uMirror, uPhase, uGaze;
     float density(vec2 p) {
       return smoothstep(1. - uCover, 1.12 - uCover * .35, fbm(p) + .32 * fbm(p * 3.1 + 7.) - .1);
     }
@@ -139,7 +140,7 @@ export function makeSky(shared) {
       if (uNight > .3) {
         float band = pow(max(1. - abs(dot(d, normalize(vec3(.75, -.35, -.55)))) * 1.7, 0.), 3.);
         c += (1. - .92 * uMoonlight.b) * band * (fbm(d.xy * 7. + uClock * .02) * .9 + .2)
-          * vec3(.05, .075, .15) * smoothstep(.3, 1., uNight) * smoothstep(.0, .3, up);
+          * vec3(.05, .075, .15) * smoothstep(.3, 1., uNight) * smoothstep(.0, .3, up) * uBand;
       }
       if (uGaze > 0. && uMirror < .5) {
         vec3 X = normalize(cross(uMoonDir, vec3(0., 1., 0.))), Y = cross(X, uMoonDir);

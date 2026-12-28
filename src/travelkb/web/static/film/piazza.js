@@ -1,202 +1,130 @@
-// 柱廊那一幕。照贝尼尼圣彼得广场的样子，左右两臂立在月下的多瑙河上，中间望出去是链子桥和月亮。
-// 飞下来落在圆心那块圆盘上，四排柱子一下子收成一排。每一站占一个柱间：进得去的亮着灯，一眼望穿；
-// 进不去的，柱子错出来把它堵死，灯是黑的。
-// 柱子立在哪儿见 colonnade.js，每样东西多大见 orders.js，石头和灯见 travertine.js，
-// 怎么飞进来见 flight.js，天怎么亮见 dawn.js，先演什么后演什么见 visit.js。
-import {Color, Group, InstancedMesh, Matrix4, Mesh, Vector2, Vector3} from '../vendor/three.js';
-import {makeBanks} from './banks.js';
-import {STONE, makeBeam} from './beam.js';
-import {makeCity} from './city.js';
-import {plan, stand} from './colonnade.js';
-import {GLORY, wheel} from './dawn.js';
-import {DUSK, LANDING, flightAt} from './flight.js';
-import {FLOOR, OBELISK, column, crowd, crown, disc, obelisk, pier, post, posts, shapeOf} from './orders.js';
-import {STATUE, preludeAt} from './prelude.js';
-import {carveSaints} from './saints.js';
-import {loadStatue} from './statue.js';
-import {makeTravertine} from './travertine.js';
-import {mix} from './track.js';
-import {makeVeil} from './veil.js';
-import {weatherAt} from './weather.js';
+// 柱廊那一幕的布景总管：片头的几张照片（plates.js）、从穹顶到石盘的广场（square.js、dome.js），和头顶的天。
+// 先演什么后演什么见 visit.js，飞行路线见 arrive.js，片头的镜头表见 reel.js，天怎么亮见 dawn.js。
+import {Color, Vector3} from '../vendor/three.js';
+import {LANDING, LENS, arriveAt} from './arrive.js';
+import {GLORY, NIGHT, dawnAt} from './dawn.js';
+import {loadPhotos} from './photos.js';
+import {makePlates} from './plates.js';
+import {PHOTOS, reelAt} from './reel.js';
+import {SCENERY, makeSquare} from './square.js';
+import {mix, ramp, smooth} from './track.js';
 
-const CLOSE = 33; // 正对着一站时，凑近一点
-const HORIZON = 0.115; // 镜头端平，画框往上移几成：柱子才根根笔直，天也留得多
-const BRIDGE = -980; // 桥有多远
-const MOON = 0.262; // 月亮多高（弧度）
-const RAY = new Vector3(1, 0.62, 0.28); // 光芒的颜色
+const CLOSE = 31; // 正对着一站时，凑近一点
+const GILDED = 0.4; // 落地以后还留几成金色
+const EAST = 1.05; // 太阳从右手边画面外面升起来（弧度）
+const FEET = [25, -1.22]; // 站名写在哪儿：离石盘几米、比眼睛低多少。灯在石地上拖出来的那道光正好连着它
+const LEAST = 0.6; // 落地以后，左右至少看得见这么开（正切）：窗口窄的时候镜头放宽，站名才不会被切掉
+const MOST = 0.47; // 起飞的时候，左右至多看这么开：再宽就看到照片的边了
+const INDOORS = {outdoors: false, haze: false, floor: null}; // 放片头照片的时候，天和星星都不用画
 
 export function makePiazza(stage) {
-  const {scene, camera, shared} = stage;
-  const root = new Group();
-  const beam = makeBeam();
-  const stone = makeTravertine(shared, beam.uniforms);
-  const banks = makeBanks(shared, [{city: 'Budapest', from: -150, to: -1080}], [BRIDGE]);
-  const city = makeCity(shared);
-  const veil = makeVeil(shared);
-  const needle = new Mesh(obelisk(), stone.material);
-  needle.position.z = -OBELISK.far;
-  root.add(banks, city.points, new Mesh(disc(), stone.material), needle, ...veil.meshes);
-  root.visible = false;
-  scene.add(root);
-  let statue = null; // 特写里的那尊像。载不进来也不碍事，就不放特写
-  loadStatue(shared, beam.uniforms).then(
-    mesh => {
-      mesh.position.y = STATUE;
-      root.add((statue = mesh));
-    },
-    () => {},
-  );
+  const {shared, camera} = stage;
+  let [square, plates] = [null, null];
+  let place = stage.places.hall;
+  let [begun, wanted, broken] = [false, false, false];
 
-  let made = plan([]);
-  let built = null; // 柱子、檐部、栏杆、圣人像。站再怎么换，柱廊还是那座柱廊；站多到装不下，才重搭一座密一点的
-  let saints = null;
-  // 最里面一排看得最清楚，凿细一点；后面三排藏着或者在暗处，粗一点就够
-  const shapes = {round: column(40), rough: column(18), pier: pier(), post: post()};
-  const row = (shape, count) => Object.assign(new InstancedMesh(shape, stone.material, count), {frustumCulled: false}); // prettier-ignore
-
-  function load(stops) {
-    const old = made.bay;
-    made = plan(stops);
-    if (!built) city.sow(banks.children[0].geometry); // 撒灯要几十毫秒，第一次进来、天黑着的时候再撒
-    if (!built || old !== made.bay) build();
-    veil.hang(made);
+  // 开始载入照片。now：有人等着看了，别慢慢来
+  function load(now = false) {
+    wanted ||= now;
+    if (begun) return;
+    begun = true;
+    loadPhotos([...SCENERY, ...PHOTOS], map => stage.renderer.initTexture(map), () => wanted).then(set, () => (broken = true)); // prettier-ignore
   }
-  function build() {
-    if (built) {
-      root.remove(built.group);
-      built.rail.geometry.dispose();
-    }
-    saints ??= carveSaints();
-    const all = stand(made, made.lines.map(() => 0)); // prettier-ignore
-    const some = kind => row(shapes[kind], all.filter(one => shapeOf(one) === kind).length);
-    built = {round: some('round'), rough: some('rough'), pier: some('pier'), rail: new Mesh(crown(made), stone.material)}; // prettier-ignore
-    built.group = new Group();
-    built.group.add(built.round, built.rough, built.pier, built.rail);
-    built.group.add(posts(made, shapes.post, row), ...crowd(made, saints, row));
-    built.group.traverse(one => one.layers.enable(STONE));
-    root.add(built.group);
+  function set(maps) {
+    square = makeSquare(stage, maps);
+    plates = makePlates(stage, maps);
+    hide();
   }
 
-  // 天色往某一刻的颜色靠过去几成
   const colours = look => Object.entries(look).map(([name, hex]) => [name, new Color(hex)]);
-  const [glory, dusk] = [colours(GLORY), colours(DUSK)];
-  const black = [...dusk.map(([name]) => name), 'uGlow', 'uSun'].map(name => [name, new Color(0, 0, 0)]);
+  const [night, glory] = [colours(NIGHT), colours(GLORY)];
   function paint(look, share) {
     for (const [name, color] of look) (shared[name]?.value ?? stage.look[name]).lerp(color, share);
   }
-  // 太阳落在画面的哪儿，光芒就从哪儿散出来
-  const [sun, where] = [new Vector3(), new Vector2()];
-  function shine(t, strong) {
-    camera.updateMatrixWorld();
-    sun.copy(shared.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera);
-    where.set((sun.x + 1) / 2, (sun.y + 1) / 2);
-    stage.rays.aim(where, sun.z < 1 ? strong : 0, RAY, t);
-  }
-
-  const [size, matrix] = [new Vector3(), new Matrix4()];
-  function arrange(loose) {
-    const next = {round: 0, rough: 0, pier: 0};
-    for (const one of stand(made, loose)) {
-      const {angle, x, z, r} = one;
-      const kind = shapeOf(one);
-      matrix
-        .makeRotationY(-angle)
-        .scale(size.set(r, 1, r))
-        .setPosition(x, FLOOR, z);
-      built[kind].setMatrixAt(next[kind]++, matrix);
-    }
-    for (const kind in next) built[kind].instanceMatrix.needsUpdate = true;
-  }
-
-  // t：走进来第几秒；loose、power、cold：一条半径一个数，柱子错开几成、右手边那间的灯和冷光多亮；
-  // turn：转头看哪边；near：凑近看几成；aside：离圆心偏了几米；dawn：天亮以后第几秒；
-  // change：原地换行程，换过来几成了；dt：离上一帧多久；fade：画面还有几成是黑的
-  function show(
-    t,
-    {loose, power, cold, turn = 0, near = 0, aside = 0, dawn = 0, change = 1, dt = 0, fade = 0},
-  ) {
-    root.visible = true;
-    const air = t < 0 ? preludeAt(t) : flightAt(t); // 镜头在哪
-    const now = weatherAt(t, dawn);
-    heavens(t, now);
-    shared.uMist.value = 0.0016 + 0.0016 * air.level; // 高处看下去要透，站到水边才有雾
-    shared.uLanternCol.value.setRGB(0, 0, 0); // 别的幕里的河灯、碎银，都不在这儿
+  // 天色、满天的星、调色。now 见 dawn.js
+  function heavens(t, now, fade) {
+    stage.setSky(now.altitude, EAST, t * 0.012 - now.turned * 1.6); // 时间快进，云也跟着飞
     stage.stars.show(false);
-    stage.water.near.value = 15 * air.level; // 脚跟前的水静下来，字才看得清
-    stage.grade.uFade.value = fade;
-    stage.grade.uShake.value = 0;
-    arrange(loose);
-    // 天亮以后，堵死的那几间是背着光的一块黑，不用再打冷光；灯也不如夜里显眼了
-    stone.light(made, power.map(one => one * mix(1, 0.55, now.day)), cold.map(one => one * (1 - now.day))); // prettier-ignore
-    veil.show(change * now.world, now.sun);
-    fly(air, turn, near, aside, 3 * now.day);
-    stage.smear.follow(air.rush, dt);
-    light(air);
-    shine(t, now.sun * 0.55);
-    if (t < 0 && fade > 0.99) rehearse();
-  }
-
-  // 天。now 见 weather.js
-  function heavens(t, now) {
-    stage.setSky(now.altitude, now.heading, t * 0.012 - now.turned * 3.2); // 时间快进，云也跟着飞
     shared.uPole.value.set(...now.axis, now.turned);
-    shared.uMoonDir.value.set(...wheel([0, Math.sin(MOON), -Math.cos(MOON)], now.turned));
-    shared.uMoonlight.value.setRGB(0.8, 0.88, 1).multiplyScalar(now.moon);
-    shared.uGaze.value = 0.55 * now.moon; // 天上多撒一层细星
-    if (!now.heading) shared.uSunDir.value.set(0, Math.sin(now.high), -Math.cos(now.high)); // 太阳从月亮升起来的地方出来
+    shared.uMoonlight.value.setRGB(0, 0, 0); // 照片是没有月亮的晚上拍的
+    shared.uLanternCol.value.setRGB(0, 0, 0);
+    stage.sky.material.uniforms.uBand.value = 0;
+    paint(night, now.night);
     paint(glory, now.glory);
-    paint(dusk, now.dusk);
-    paint(black, 1 - now.world);
-    stone.blush(now.dusk, now.world);
-    stone.shine(now.line, now.sun);
-    stage.stars.drift.uAmount.value = now.world;
-    city.evening.value = now.evening; // 天黑一片一片地亮，天亮一片一片地灭
-    stage.grade.uExposure.value = now.exposure;
+    const {uExposure, uFade, uShake} = stage.grade;
+    [uExposure.value, uFade.value, uShake.value] = [1, fade, 0];
   }
 
-  // 雕像、影子、景深、动态模糊，头一次用到都要顿一下。趁开头这几帧全黑，先空跑一遍，切到那个镜头时就不卡了
-  function rehearse() {
-    statue.visible = true;
-    beam.cast(stage.renderer, scene);
-    for (const pass of [stage.smear, stage.focus, stage.rays]) pass.enabled = true; // 强弱都还是零，画面不变
+  // t：第几秒；power、shut：每一间灯多亮、门关了几成；turn：转头看哪边；zoom：凑近看几成；aside：离圆心偏了几米；
+  // dawn：天开始亮以后第几秒；dt：离上一帧多久；fade：画面还有几成是黑的
+  function show(t, {power, shut, turn = 0, zoom = 0, aside = 0, dawn = 0, dt = 0, fade = 0}) {
+    const now = dawnAt(dawn);
+    heavens(t, now, fade);
+    if (t < 0 && fade > 0.99) rehearse(power, shut);
+    if (t < 0) return project(t);
+    plates.hide();
+    place = stage.places.hall;
+    const air = arriveAt(t);
+    const [x, y, z] = air.eye;
+    square.show({
+      ...air,
+      eye: [x + Math.cos(turn) * aside, y, z + Math.sin(turn) * aside],
+      yaw: air.yaw + turn,
+      fov: mix(fit(air.fov, t), CLOSE, t < LANDING ? 0 : zoom),
+      gold: mix(air.gold, 1, GILDED),
+      ...{power, shut, day: now.day, sun: now.sun, line: now.line},
+    });
+    stage.smear.follow(air.rush, dt);
   }
-  // 特写里那盏会走的灯，和微距镜头的浅景深
-  function light({lamp, focus, statue: near}) {
-    if (statue) statue.visible = Boolean(near);
-    if (!lamp) return beam.off();
-    beam.aim(lamp);
-    if (lamp.color[0] > 0) beam.cast(stage.renderer, scene);
-    stage.focus.aim(focus.far, focus.open);
+  // 窗口不是十六比九的时候，视角跟着调一调
+  const degrees = open => (Math.atan(open / stage.aspect()) * 360) / Math.PI;
+  function fit(fov, t) {
+    const extra = Math.max(Math.min(degrees(LEAST), 60) - LENS, 0) * smooth(ramp(t, 5.4, LANDING));
+    const edge = mix(degrees(MOST), 180, smooth(ramp(t, 1.6, 2.8)));
+    return Math.min(fov, edge) + extra;
+  }
+  function project(t) {
+    square.hide();
+    plates.show(reelAt(t));
+    place = INDOORS;
+  }
+  function wait() {
+    stage.grade.uFade.value = 1;
+    stage.render(0, INDOORS);
+  }
+  // 广场、动态模糊，头一次用到都要顿一下。趁开头这几帧全黑，先空跑一遍，飞起来就不卡了
+  let rehearsed = false;
+  function rehearse(power, shut) {
+    if (rehearsed) return;
+    rehearsed = true;
+    square.show({...arriveAt(4.4), power, shut});
+    stage.smear.follow(1, 1 / 60);
+    stage.render(0, stage.places.hall);
   }
 
-  const [spot, look] = [new Vector3(), new Vector3()];
-  // air：飞到哪了，见 flight.js；wide：天亮的时候画框放宽几度，两臂从左右围过来
-  function fly(air, turn, close, aside, wide) {
-    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    camera.fov = mix(air.fov + wide, CLOSE, close);
-    camera.up.set(Math.sin(air.roll), Math.cos(air.roll), 0);
-    camera.position.set(...air.eye).add(look.set(cos * aside, 0, sin * aside));
-    // 眼睛盯着第一排的同一个地方：人偏开几步，第一排不动，后面三排从它背后散出来
-    const [x, y, z] = air.look;
-    camera.lookAt(look.set(x * cos - z * sin, y, z * cos + x * sin));
-    const [height, aspect] = [1000, stage.aspect()];
-    camera.setViewOffset(height * aspect, height, 0, -HORIZON * air.level * height, height * aspect, height);
+  // bays：每一站在什么方向。站名在屏幕上写在哪儿，都是 0 到 1；seen：在不在镜头前面
+  const spot = new Vector3();
+  function places(bays) {
     camera.updateMatrixWorld();
-  }
-
-  // 每一站的门口在屏幕上哪儿，都是 0 到 1。seen：在不在镜头前面
-  function places() {
-    camera.updateMatrixWorld();
-    return made.bays.map(({at}) => {
-      spot.set(Math.sin(at) * 55.4, 0, -Math.cos(at) * 55.4).project(camera);
-      return {x: (spot.x + 1) / 2, y: (1 - spot.y) / 2, seen: spot.z < 1 && Math.abs(spot.x) < 1.1};
+    return bays.map(({at}) => {
+      spot.set(Math.sin(at) * FEET[0], FEET[1], -Math.cos(at) * FEET[0]).project(camera);
+      return {x: (spot.x + 1) / 2, y: (1 - spot.y) / 2, seen: spot.z < 1 && Math.abs(spot.x) < 0.97};
     });
   }
 
   function hide() {
-    if (root.visible) camera.clearViewOffset();
-    root.visible = false;
+    camera.clearViewOffset();
+    square?.hide();
+    plates?.hide();
   }
-  const ready = () => statue !== null;
-  return {ready, load, show, hide, places, plan: () => made, place: stage.places.river, WALK: LANDING};
+  return {
+    load,
+    show,
+    hide,
+    wait,
+    places,
+    place: () => place,
+    ready: () => square !== null,
+    broken: () => broken,
+  };
 }

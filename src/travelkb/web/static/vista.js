@@ -1,10 +1,10 @@
-// 第一屏柱廊上的字。每一站的时刻和名字跟着它那个柱间走；底下写的是正对着的那一站，正前方写的是整份行程的总结。
+// 第一屏柱廊上的字。每一站的时刻和名字写在它那个柱间跟前的地上；底下写的是正对着的那一站，正前方写的是整份行程的总结。
 // 结论全部来自后台，这里只管写在哪儿、什么时候写。
 import {$, el} from './dom.js';
 import {drawPlan, placesOnPlan} from './drawing.js';
 import {flatten} from './film/script.js';
 import {alias, button, dayLine, source, stay} from './lines.js';
-import {LABEL, span, summary, verdictOnFix} from './words.js';
+import {LABEL, fitting, span, summary, verdictOnFix} from './words.js';
 
 // acts：点了什么交给谁办。face(i) 转身正对第 i 站，null 是正前方
 export function makeVista(acts) {
@@ -34,7 +34,7 @@ export function makeVista(acts) {
   }
 
   // places：每一站的门口在屏幕上哪儿（0 到 1）；near：人走到圆心了，字可以出来了；day：天亮了几成；
-  // said：还在放开头的特写，那句话淡出来几成。不在放就是 null
+  // said：片头还没放完，那句话淡出来几成。放完了就是 null
   function place(places, near, day = 0, said = null) {
     $('vista').classList.toggle('near', near);
     document.body.toggleAttribute('data-flying', !near); // 还没有字，画面上那层压暗就不要
@@ -44,14 +44,15 @@ export function makeVista(acts) {
     const {innerWidth: width, innerHeight: height} = window;
     const across = places.filter(({seen}) => seen).map(({x}) => x * width).sort((a, b) => a - b); // prettier-ignore
     const apart = Math.min(...across.slice(1).map((x, i) => x - across[i]), 200); // 挨得最近的两站隔多远
-    $('bays').classList.toggle('tight', apart < 118 || height < 700); // 柱间窄或者窗口矮，站名排不开
-    const wide = Math.max(52, Math.min(156, apart - 10));
+    $('bays').classList.toggle('tight', apart < 122 || height < 700); // 柱间窄或者窗口矮，站名排不开
+    const wide = Math.max(52, Math.min(156, apart - 2));
+    const fits = fitting(places.map(({x}, i) => [x * width, stops[i]?.state]));
     places.forEach(({x, y, seen}, i) => {
       const {style} = bays[i] ?? {style: {}};
       style.transform = `translate(${(x * width).toFixed(1)}px, ${(y * height).toFixed(1)}px)`;
       style.width = `${wide}px`;
       style.marginLeft = `${-wide / 2}px`;
-      style.visibility = seen ? 'visible' : 'hidden';
+      style.visibility = seen && fits[i] ? 'visible' : 'hidden';
     });
   }
 
@@ -81,7 +82,7 @@ export function makeVista(acts) {
   // 正前方：整份行程一句话
   function sum() {
     const {audit, view, trouble} = now;
-    if (!audit) return write(null, [el('h3', {}, '每一站占一个柱间')], [el('p', {class: 'why'}, '进得去的亮着灯，一眼望穿；'), el('p', {class: 'why'}, '进不去的，柱子会把它堵死。')]); // prettier-ignore
+    if (!audit) return write(null, [el('h3', {}, '每一站占一个柱间')], [el('p', {class: 'why'}, '进得去的亮着灯，一眼望穿；'), el('p', {class: 'why'}, '进不去的，落着铁门。')]); // prettier-ignore
     const {improved} = audit;
     const after = view === 'after' && improved;
     const report = after ? improved.report : audit.report;

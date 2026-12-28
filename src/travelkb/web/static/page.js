@@ -352,6 +352,7 @@ function makeShow() {
     card: i => card(i),
     dive: () => hud.clearSign(), // 钻进卡片时字先退下去，进了片子再写新的
     watch: event => step(event),
+    photoless: () => fallBack('实景照片没载进来，先看平面的柱廊和报告。刷新页面可以再试一次'),
     tooSlow: () => fallBack('这台电脑放画面太吃力，先看平面的柱廊和报告。想看还可以点「回到画面」'),
     moon: ({x, y}) => almanac.place(x * innerWidth, y * innerHeight),
     bays: (...now) => vista.place(...now),

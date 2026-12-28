@@ -51,6 +51,7 @@ export function makePlayer(canvas, curtain, on) {
   };
   let running = true;
   warm();
+  setTimeout(piazza.load, 9000); // 柱廊要用的照片，等开场放稳了再在后台慢慢载
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     running = false;
@@ -328,13 +329,13 @@ export function makePlayer(canvas, curtain, on) {
   // ---- 钟楼 ----
 
   // 返回的 Promise 等到真的进了钟楼、开始演了才算完：模型答得太快的话，要等到这一刻再接后面的
-  function enterWorks(begin) {
+  function enterWorks(run) {
     return new Promise(arrived =>
       cut(() => {
         works.reset();
         S.entered = S.clock;
         enter('works');
-        begin();
+        run();
         arrived();
       }, 0.4),
     );
@@ -346,19 +347,19 @@ export function makePlayer(canvas, curtain, on) {
   // ---- 柱廊 ----
 
   // report：给哪一份报告，还没核验就是 null；change：页面要换什么。
-  // 落黑幕，搭好柱廊再拉开。已经站在里面的，就地换：堵着的柱子滑开，灯跟着换过去
-  let seen = false; // 从高处走过来只演一次，之后几步就到
+  // 落黑幕，从片头放起，每次点进来都一样。已经站在里面的，就地换：门落下去，灯跟着换过去
   function square(report, change) {
     const stops = report ? flatten(report) : [];
     if (S.mode === 'piazza') {
-      visit.open(stops, 'here');
+      visit.swap(stops);
       return change();
     }
     cut(() => {
       change();
       S.back = S.mode;
-      visit.open(stops, seen ? 'near' : 'far');
-      seen = away = true; // 搭柱廊要顿一下，那一帧不算慢
+      visit.open(stops);
+      piazza.load(true);
+      away = true; // 头一次搭广场要顿一下，那一帧不算慢
       enter('piazza');
     });
   }
@@ -487,8 +488,10 @@ export function makePlayer(canvas, curtain, on) {
   }
 
   function drawPiazza(dt) {
+    if (piazza.broken()) return on.photoless?.();
+    if (!piazza.ready()) return piazza.wait(); // 照片还没载完，黑着等一下，片头不往前走
     visit.show(dt, S.pointer.x - S.touched.x);
-    stage.render(S.clock + visit.lapse(), piazza.place);
+    stage.render(S.clock, piazza.place());
   }
 
   const DRAW = {landing: drawLanding, film: drawFilm, hall: drawHall, works: drawWorks, piazza: drawPiazza};
@@ -496,7 +499,7 @@ export function makePlayer(canvas, curtain, on) {
     S.clock += dt;
     const soft = 1 - Math.exp(-dt * 1.8);
     S.look = {x: mix(S.look.x, S.pointer.x, soft), y: mix(S.look.y, S.pointer.y, soft)};
-    if (['landing', 'film', 'piazza'].includes(S.mode)) stage.stroke(S.touched, S.pointer); // 划过水面，漾开一圈
+    if (['landing', 'film'].includes(S.mode)) stage.stroke(S.touched, S.pointer); // 划过水面，漾开一圈
     DRAW[S.mode](dt);
     S.touched = S.pointer;
   }
@@ -521,7 +524,7 @@ export function makePlayer(canvas, curtain, on) {
   const point = (x, y) => (S.pointer = {x, y});
 
   return {
-    ...{state: S, stage, film, hall, landing, works, watch},
+    ...{state: S, stage, film, hall, landing, works, piazza, watch},
     play: () => requestAnimationFrame(loop),
     run: wanted => (running = wanted),
     pause: wanted => (S.paused = wanted ?? !S.paused),

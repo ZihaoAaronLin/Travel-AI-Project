@@ -61,7 +61,6 @@ export function makeWater(shared) {
     uPixel: {value: 0.001}, // 一米远处，一个像素有多宽
     uWaves: {value: breeze()},
     uSilver: {value: 1e6}, // 离镜头这么多米以外，月光那道碎银让给星河
-    uNear: {value: 0}, // 离镜头这么多米以内，月光和倒影淡下去，好放字。0 就是不淡
   };
   const material = waterMaterial({...shared, ...own, ...ripples.shared});
   const mesh = new Mesh(new PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), material);
@@ -84,7 +83,7 @@ export function makeWater(shared) {
     );
   }
   const waves = {uWaves: own.uWaves, ...ripples.shared};
-  return {mesh, mirror, material, ready, waves, silver: own.uSilver, near: own.uNear, drop: ripples.drop};
+  return {mesh, mirror, material, ready, waves, silver: own.uSilver, drop: ripples.drop};
 }
 
 // 二十道波叠在一起，方向在风的两边散开。深水里长波跑得快、短波跑得慢，照这个规矩算，看着就像真水
@@ -116,7 +115,7 @@ function waterMaterial(uniforms) {
     uniform mat4 uInverse, uForward;
     uniform vec2 uScreen;
     uniform vec3 uDeep;
-    uniform float uPixel, uSilver, uNear;
+    uniform float uPixel, uSilver;
 
     ${SLOPES}
     // 碎银：一闪一闪的小光点。远近看着差不多大，所以按距离挑粗细
@@ -159,15 +158,12 @@ function waterMaterial(uniforms) {
         mirrored += texture2D(uReflection, clamp(q, .002, .998)).rgb
           * (i == 0 ? .3 : abs(i) == 1 ? .22 : .13);
       }
-      float calm = uNear > 0. ? smoothstep(uNear * .5, uNear * 1.7, dist) : 1.;
-      mirrored *= mix(.14, 1., calm);
       float fres = .07 + .93 * pow(clamp(1. + ray.y, 0., 1.), 4.6);
       vec3 c = mix(uDeep + uAmbient * .05, mirrored, fres);
 
       float spark = shimmer(p, 4. * sqrt(wide * deep));
       float silver = path(uMoonDir, ray, fine * 2. + ring, ahead, .021, .0024);
       silver *= mix(1., .13, smoothstep(uSilver * .7, uSilver * 1.25, dist));
-      silver *= mix(.10, 1., calm);
       c += uMoonlight * silver * (.10 + 1.15 * spark) * smoothstep(.0, .05, -ray.y);
       c += uMoonlight * .8 * max(dot(ring, -ahead), 0.); // 圈上朝着月亮的那一面亮一点，看得见它荡开
       float gold = path(uSunDir, ray, fine * 2. + ring, ahead, .010, .0016);

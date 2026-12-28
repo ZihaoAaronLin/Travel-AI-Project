@@ -38,16 +38,26 @@ export function roman(n) {
   return out;
 }
 
+const ORDER = ['BLOCKER', 'AMBIGUOUS', 'UNKNOWN', 'WARNING', 'NOT_FOUND', 'NOT_IN_TEXT', 'OK']; // 从重到轻
+
 // 一份报告的总结，按轻重排：最重的那一类放大写，其余的一行小字
 export function summary(report) {
   const total = Object.values(report.counts).reduce((a, b) => a + b, 0);
-  const order = ['BLOCKER', 'AMBIGUOUS', 'UNKNOWN', 'WARNING', 'NOT_FOUND', 'NOT_IN_TEXT', 'OK'];
-  const [worst, ...rest] = order
-    .filter(state => report.counts[state])
-    .map(state => `${report.counts[state]} 处${LABEL[state]}`);
+  const [worst, ...rest] = ORDER.filter(state => report.counts[state]).map(
+    state => `${report.counts[state]} 处${LABEL[state]}`,
+  );
   if (!worst) return ['没有要核验的景点'];
   if (!rest.length) return [`${total} 站，全是${worst.split('处')[1]}`];
   return [`${total} 站，${worst}`, `另外 ${rest.join('，')}`];
+}
+
+// 站名挤在一起的时候写哪几个：要改的先占位置，其余按先后，和写上的挨得太近就不写。spots：[横着在第几个像素, 结论]
+const APART = 54; // 一个时刻加上左右一点空当有这么宽
+export function fitting(spots) {
+  const byWeight = spots.map((_, i) => i).sort((a, b) => ORDER.indexOf(spots[a][1]) - ORDER.indexOf(spots[b][1]) || a - b); // prettier-ignore
+  const shown = [];
+  for (const i of byWeight) if (shown.every(k => Math.abs(spots[k][0] - spots[i][0]) >= APART)) shown.push(i);
+  return spots.map((_, i) => shown.includes(i));
 }
 
 // 让模型改过之后的一句话
