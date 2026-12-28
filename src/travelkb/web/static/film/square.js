@@ -11,7 +11,7 @@ const degrees = n => (n * Math.PI) / 180;
 const LOW = FOOT - 1; // 两张展开图的下沿和上沿，离眼睛几米
 const HIGH = FOOT + 25.5;
 const CENTRE = {from: degrees(-23.6006), to: degrees(23.6039)}; // 正中那张占哪一段
-const SIDE = {from: degrees(20.3981), to: degrees(75.8891)}; // 东边那张。西边照着它翻过来
+const SIDE = {from: degrees(20.4054), to: degrees(75.8999)}; // 东边那张。西边照着它翻过来
 const SEAM = [FIRST + 4 * BAY, FIRST + 3.5 * BAY]; // 两张在哪儿接上：柱子那一段接在柱心，檐口以上接在两尊像中间
 const FLOOR = FOOT - 0.33; // 廊子的地面
 const TOP = FOOT + TALL; // 横梁的底面
@@ -55,15 +55,16 @@ const BAYS = `
 // 从石盘往外看，某个方向、某个高度上，照片里是什么
 const FACADE = `
     uniform sampler2D uCentre, uSide;
+    const float SHARP = .6; // 照片比屏幕细一点，显卡会往粗的那一层取，石头就糊了。告诉它间隔小一些
     vec4 facade(float a, float y, float blur) {
       float v = (${f(HIGH)} - y) / ${f(HIGH - LOW)}, b = abs(a);
       vec2 mid = vec2((a - (${f(CENTRE.from)})) / ${f(CENTRE.to - CENTRE.from)}, v),
         off = vec2((b - ${f(SIDE.from)}) / ${f(SIDE.to - SIDE.from)}, v);
       float seam = y > ${f(TOP + 0.6)} ? ${f(SEAM[1])} : ${f(SEAM[0])};
       vec2 at = b < seam ? mid : off;
-      float wide = fwidth(a) > .02 ? 1e-4 : fwidth(a); // 正背后那条线上，角度会从 180 跳到 -180
+      float wide = (fwidth(a) > .02 ? 1e-4 : fwidth(a)) * SHARP; // 正背后那条线上，角度会从 180 跳到 -180
       vec2 dx = vec2(wide / (b < seam ? ${f(CENTRE.to - CENTRE.from)} : ${f(SIDE.to - SIDE.from)}), 0.),
-        dy = vec2(0., fwidth(v));
+        dy = vec2(0., fwidth(v) * SHARP);
       if (blur > 0.) return b < seam ? textureLod(uCentre, at, blur) : textureLod(uSide, at, blur);
       vec4 c = b < seam ? textureGrad(uCentre, at, dx, dy) : textureGrad(uSide, at, dx, dy);
       float away = abs(b - seam) * ${f(ROWS[0])}, soft = y > ${f(TOP + 0.6)} ? .9 : .12; // 接缝两边慢慢换过去

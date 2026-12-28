@@ -16,8 +16,8 @@
 | `above` | [03 Bernini St Peter's Colonnade](https://commons.wikimedia.org/wiki/File:03_Bernini_St_Peter%27s_Colonnade.jpg) | NateBergin | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
 | `disc` | [Centro Del Colonnato](https://commons.wikimedia.org/wiki/File:Centro_Del_Colonnato.jpg) | Joseolgon | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
 
-现在用的是维基共享资源给程序的最大一档，宽 3840。原图更大，对方不让程序直接下载，得在浏览器里手动存。
-正中那张已经比屏幕细（每米 54 个像素，屏幕只要 30 个上下）；`side` 每米只有 22 个，换上 8131 宽的原图才够。
+对方不让程序直接下载原图，最大给到 3840 宽；`side` 用的是 Aaron 在浏览器里手动存的原图（8131×4630），别的都是 3840。
+正中那张 3840 就比屏幕细了：每米 54 个像素，屏幕只要 30 个上下。`side` 用 3840 的话每米只有 22 个，用原图是 47 个，屏幕要 34 到 43 个。
 
 ## 改了什么
 
