@@ -6,6 +6,7 @@
 export const FADE = 2.6; // 化进开场要几秒
 const QUICK = 0.8; // 有人先动手了，快一点让开
 const PATIENCE = 3; // 等几秒还不动，就不等了
+const STALLED = 1.5; // 放到一半停住了（网慢），几秒还不接着放就让开
 const NIGHT = 0.46; // 片子放到几成，城里的灯都亮了。光圈里从这儿放起
 const TAIL = 0.15; // 离片尾几秒就算到头
 
@@ -18,10 +19,18 @@ export function makeCover(video, begin, later = (f, ms) => setTimeout(f, ms)) {
   let state = 'waiting'; // 还没动；rolling 正放着；gone 让开了
   let broken = false; // 放不出来
   let looping = false; // 光圈里放起来过没有
+  let pauses = 0; // 停停放放的第几回，用来认出后来又接着放了没有
   const holds = () => state !== 'gone';
 
   function start() {
-    video.addEventListener('playing', roll);
+    video.addEventListener('playing', () => {
+      pauses += 1;
+      roll();
+    });
+    video.addEventListener('waiting', () => {
+      const mine = ++pauses;
+      later(() => mine === pauses && state === 'rolling' && leave(FADE), STALLED * 1000);
+    });
     video.addEventListener('error', fail);
     video.addEventListener('timeupdate', () => {
       if (state === 'rolling' && video.duration - video.currentTime < FADE) leave(FADE);

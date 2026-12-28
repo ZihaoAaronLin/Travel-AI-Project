@@ -119,6 +119,16 @@ def test_a_film_that_will_not_play_keeps_nobody_waiting(cover):
     assert not stuck["seen"][-1]["holds"]
 
 
+def test_a_film_that_falls_behind_gives_way(cover):
+    # 网慢，放到一半没跟上：停住不动就让开，不让人对着一张僵住的画面；只顿了一下又接着放的，不算
+    stuck = cover(*ROLLING, ["time", 5], ["tell", "waiting"], ["wait", 1], ["wait", 1])
+    again = [["tell", "playing"], ["wait", 5], ["time", 6]]
+    blip = cover(*ROLLING, ["time", 5], ["tell", "waiting"], ["wait", 1], *again)
+
+    assert len(stuck["begun"]) == 1 and not stuck["seen"][-1]["holds"]
+    assert blip["begun"] == [] and blip["seen"][-1]["holds"]
+
+
 def test_whoever_starts_working_does_not_have_to_watch(cover):
     # 看到一半就按了核验、点了时刻表、开了声音：马上让开，之后片子自己放完也不再抢
     told = cover(*ROLLING, ["time", 6], ["leave", None], ["time", 20], ["tell", "ended"])

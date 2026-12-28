@@ -10,12 +10,12 @@
 - 网页的画面照 Aaron 的意见改完一轮：柱廊是真的圣彼得广场，延时摄影上了封面，两侧的柱子换成了原图
 - **正在做**：两件。延时摄影修清晰度（Aaron：「视频好模糊……或者你进一步修复清晰度？」，时长不动）；
   把网页放到网上（Aaron：「我之前 bw 项目部署过到 vercel 上，我想如法炮制」「我想要正式版」），别人能贴自己的行程
-- 全部在 `claude/intelligent-mendel-d5gpf8` 分支，已推送；main 上只有最初那一次提交。979 条测试通过，15 条跳过
+- 全部在 `claude/intelligent-mendel-d5gpf8` 分支，已推送；main 上只有最初那一次提交。980 条测试通过，15 条跳过
 
 **等 Aaron**
 1. 封面那段延时摄影能不能公开。现在只在 Aaron 电脑的 photos/ 里；能公开就放进仓库，拉下来就有，网上也有
 2. 上线：照 README「放到网上」在 Vercel 里导入、填密钥、换分支、绑域名
-3. 没审过的测试 281 条，都在 tests/workflow：test_film_*、test_page_*、test_opening_score、test_almanac、test_web_show、test_web_cover、
+3. 没审过的测试 282 条，都在 tests/workflow：test_film_*、test_page_*、test_opening_score、test_almanac、test_web_show、test_web_cover、
    test_online、test_deepseek。
    旧柱廊的五个测试文件是 CC 没先问就删的，已经告诉 Aaron
 4. 江面和钟楼能不能定稿
@@ -78,6 +78,8 @@
 - 改法：片子放着的时候，显卡一点别的活都不给；开场放稳以后再载，切成小条，一帧送一条；有人已经在等着看，才一次送完。
   解码出来的那份用完就放掉，省一百七十多兆内存。云端量过：片子放着的二十来秒里，页面一次都没碰显卡；切条送的和整张送的，像素一个不差
 - 新加 8 条测试（test_film_photos.py），Aaron 没有先审。Mac 上还卡不卡，等 Aaron 再看
+- 片子放到一半跟不上（放到网上以后网慢会这样），停一秒半还不动就化进开场，不让人对着僵住的画面；新加 1 条测试。
+  启动网页时终端会说一声封面有没有找到片子
 
 ### 放到网上（Aaron：「部署到 vercel？」「如法炮制」「我想要正式版」）
 - 代码写完了，还没有真的部署，也没有连过真的 DeepSeek：云端没有密钥，也连不上 vercel.com。

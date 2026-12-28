@@ -18,7 +18,7 @@ from pathlib import Path
 
 import uvicorn
 
-from travelkb.web.app import HOST, create_app
+from travelkb.web.app import HOST, cover_film, create_app
 from travelkb.workflow.claude_cli import ask_claude
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +42,8 @@ def main(argv: list[str]) -> int:
     sample = SAMPLE.read_text(encoding="utf-8")
     app = create_app(mcp, llm, dt.date.today, sample=sample, photos=PHOTOS)
     url = f"http://{HOST}:{args.port}"
+    film = cover_film(PHOTOS)
+    print(f"封面放 {film}" if film else f"{PHOTOS} 里没有 cover.mp4，封面不放片子", file=sys.stderr)
     print(f"网页开在 {url}，按 Ctrl-C 关掉", file=sys.stderr)
     threading.Timer(1, webbrowser.open, [url]).start()  # 等后台起来再开浏览器
     uvicorn.run(app, host=HOST, port=args.port, log_level="warning")

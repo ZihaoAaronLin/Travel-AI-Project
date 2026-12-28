@@ -68,12 +68,12 @@ def create_app(
 
     async def page(request: Request) -> HTMLResponse:
         html = PAGE.read_text(encoding="utf-8")
-        if _cover(photos):
+        if cover_film(photos):
             html = html.replace("<body ", "<body data-cover ", 1)  # 告诉页面有片子可放
         return HTMLResponse(html, headers={"Content-Security-Policy": CSP})
 
     async def cover(request: Request) -> Response:
-        film = _cover(photos)
+        film = cover_film(photos)
         if film is None:
             return Response(status_code=404)
         # 几百兆的文件，浏览器要哪一段就给哪一段，FileResponse 会管
@@ -113,7 +113,7 @@ def create_app(
     )
 
 
-def _cover(photos: Path | None) -> Path | None:
+def cover_film(photos: Path | None) -> Path | None:
     """封面用的片子。只认叫 cover 的视频，文件夹里别的东西一律不碰。"""
     if photos is None:
         return None
