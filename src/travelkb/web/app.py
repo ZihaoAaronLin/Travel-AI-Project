@@ -17,7 +17,7 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -34,9 +34,11 @@ from travelkb.workflow.verify import Report, verify
 HOST = "127.0.0.1"  # 只有这台电脑能打开
 PAGE = Path(__file__).with_name("index.html")
 STATIC = Path(__file__).with_name("static")
+FILMS = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}
 # 页面不许从外面加载任何东西，也不许往外发：行程只留在本机
 CSP = (
     "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; "
+    "media-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
@@ -80,8 +82,13 @@ class Audit:
 
 
 def create_app(
-    server: MCPServer, llm: Llm, today: Callable[[], dt.date], sample: str = ""
+    server: MCPServer,
+    llm: Llm,
+    today: Callable[[], dt.date],
+    sample: str = "",
+    photos: Path | None = None,
 ) -> Starlette:
+    """photos：放自己拍的东西的文件夹，不进仓库。里面有 cover.mp4 之类的片子，就放在封面上。"""
     desk = Desk(llm, today)
 
     @asynccontextmanager
@@ -92,9 +99,17 @@ def create_app(
             yield
 
     async def page(request: Request) -> HTMLResponse:
-        return HTMLResponse(
-            PAGE.read_text(encoding="utf-8"), headers={"Content-Security-Policy": CSP}
-        )
+        html = PAGE.read_text(encoding="utf-8")
+        if _cover(photos):
+            html = html.replace("<body ", "<body data-cover ", 1)  # 告诉页面有片子可放
+        return HTMLResponse(html, headers={"Content-Security-Policy": CSP})
+
+    async def cover(request: Request) -> Response:
+        film = _cover(photos)
+        if film is None:
+            return Response(status_code=404)
+        # 几百兆的文件，浏览器要哪一段就给哪一段，FileResponse 会管
+        return FileResponse(film, media_type=FILMS[film.suffix.lower()])
 
     async def get_sample(request: Request) -> JSONResponse:
         return JSONResponse({"text": sample})
@@ -102,6 +117,7 @@ def create_app(
     return Starlette(
         routes=[
             Route("/", page),
+            Route("/cover", cover),
             Mount("/static", FreshFiles(directory=STATIC)),
             Route("/api/sample", get_sample),
             Route("/api/audits", desk.open, methods=["POST"]),
@@ -117,6 +133,13 @@ def create_app(
         },
         lifespan=lifespan,
     )
+
+
+def _cover(photos: Path | None) -> Path | None:
+    """封面用的片子。只认叫 cover 的视频，文件夹里别的东西一律不碰。"""
+    if photos is None:
+        return None
+    return next((f for ext in FILMS if (f := photos / f"cover{ext}").is_file()), None)
 
 
 class Desk:

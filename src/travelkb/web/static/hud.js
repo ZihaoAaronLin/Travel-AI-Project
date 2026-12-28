@@ -59,7 +59,7 @@ export function makeHud(acts) {
     const leave = scene === 'film' || scene === 'hall' || scene === 'works';
     const list = [
       button(loud ? '关声音' : scene === 'landing' ? '听李斯特的《钟》' : '开声音', acts.sound),
-      scene === 'board' ? button('回到画面', acts.show) : scene !== 'reading' && button('时刻表', acts.board),
+      scene === 'board' ? button('回到画面', acts.show) : scene !== 'reading' && button('去柱廊', acts.board),
       leave && button('换一份行程', acts.home),
     ].filter(Boolean);
     list.slice(1).forEach(node => (node.disabled = busy)); // 等模型的时候别走开，声音照样能开关

@@ -21,7 +21,9 @@ import uvicorn
 from travelkb.web.app import HOST, create_app
 from travelkb.workflow.claude_cli import ask_claude
 
-SAMPLE = Path(__file__).resolve().parents[1] / "docs" / "sample-trip.txt"
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLE = ROOT / "docs" / "sample-trip.txt"
+PHOTOS = ROOT / "photos"  # 自己拍的，不进仓库。cover.mp4 会放在封面上
 
 
 def main(argv: list[str]) -> int:
@@ -37,7 +39,8 @@ def main(argv: list[str]) -> int:
 
     logging.getLogger("travelkb").setLevel(logging.WARNING)
     llm = functools.partial(ask_claude, model=args.model)
-    app = create_app(mcp, llm, dt.date.today, sample=SAMPLE.read_text(encoding="utf-8"))
+    sample = SAMPLE.read_text(encoding="utf-8")
+    app = create_app(mcp, llm, dt.date.today, sample=sample, photos=PHOTOS)
     url = f"http://{HOST}:{args.port}"
     print(f"网页开在 {url}，按 Ctrl-C 关掉", file=sys.stderr)
     threading.Timer(1, webbrowser.open, [url]).start()  # 等后台起来再开浏览器

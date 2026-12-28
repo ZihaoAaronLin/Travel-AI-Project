@@ -184,6 +184,8 @@ export function makePlayer(canvas, curtain, on) {
       enter('landing');
     });
   }
+  // 开场从头演，头几秒算已经演过了
+  const begin = head => (S.since = S.clock - head);
   function read(text, area) {
     play('read');
     landing.glyphs.set(text, area, size, stage.camera);
@@ -384,6 +386,7 @@ export function makePlayer(canvas, curtain, on) {
     const now = {
       hour: on.hour?.() ?? 12,
       room: on.room?.() ?? 1,
+      city: open => on.city?.(open) ?? null,
       busy: S.busy,
       done: S.done,
       pointer: S.look,
@@ -522,7 +525,22 @@ export function makePlayer(canvas, curtain, on) {
     play: () => requestAnimationFrame(loop),
     run: wanted => (running = wanted),
     pause: wanted => (S.paused = wanted ?? !S.paused),
-    ...{lookUp, level, showMoon, point, home, read, giveUp, screen, reload, seek, skip, goOn, pickClock},
+    ...{
+      lookUp,
+      level,
+      showMoon,
+      point,
+      home,
+      begin,
+      read,
+      giveUp,
+      screen,
+      reload,
+      seek,
+      skip,
+      goOn,
+      pickClock,
+    },
     ...{gallery, refresh, dive, turn, turnTo, scrollBy, settle},
     ...{explain, think, conclude, setSound, draw, resize},
     ...{square, leave, visit},

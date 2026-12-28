@@ -5,6 +5,7 @@ import {longDate, makeAlmanac, moonIcon} from './almanac.js';
 import {drawBoard, gather, markText} from './board.js';
 import {setUpControls} from './controls.js';
 import {dateIn, todayIso} from './dates.js';
+import {FADE, makeCover} from './cover.js';
 import {ask, editing, say, setUpDesk, textArea} from './desk.js';
 import {$} from './dom.js';
 import {makePlayer} from './film/player.js';
@@ -18,6 +19,7 @@ let busy = false; // 正在等后台
 let player = null; // 没有就是这台机器画不了三维
 let still = false; // 时刻表那一页的柱廊不用三维，画成平面图
 let hud = null;
+let cover = null; // 封面上那段自己拍的片子，没有就是 null
 let playing = null; // 放映机里装的是哪一份报告
 let trouble = null; // 上一次改行程出了什么错，写在总结里
 let notice = ''; // 画面放不动时要说的那句话，等手上的事做完再说
@@ -150,6 +152,7 @@ const almanac = makeAlmanac({
 
 function openAlmanac() {
   if (busy || almanac.isOpen()) return;
+  cover?.leave(); // 要抬头看月亮了
   const now = firstDay ?? dateIn($('text').value, todayIso()) ?? todayIso(); // 先翻到选过的，或者行程里写的那天
   const drawn = scene() === 'board';
   document.body.dataset.picking = '';
@@ -180,12 +183,13 @@ function go(next) {
   if (next !== scene()) closeAlmanac(); // 正翻着月历就换幕（比如画面放不动了），先收起来
   if (next !== 'board') scrollTo({top: 0, behavior: 'instant'}); // 滚到报告里再走的，回来时画面要在原位
   document.body.dataset.scene = next;
+  if (next !== 'landing') cover?.leave(next === 'reading' ? undefined : 0); // 去别处就马上收走
   rest();
   hud?.tools(next, loud, busy);
 }
 
-// 平面的柱廊不用画三维；滚下去看报告的时候，柱廊在屏幕外面，也不用画
-const rest = () => player?.run(scene() !== 'board' || (!still && scrollY < innerHeight));
+// 平面的柱廊不用画三维；滚下去看报告的时候，柱廊在屏幕外面，也不用画；封面放片子的时候，开场先在底下等着
+const rest = () => player?.run(!covering && (scene() !== 'board' || (!still && scrollY < innerHeight)));
 addEventListener('scroll', rest, {passive: true});
 
 // 放片子。text：原文，给了就先演「字被吸进钟里」
@@ -271,6 +275,33 @@ function roomLeft() {
   return share > 0.3 ? share : 1;
 }
 
+// ---- 封面 ----
+
+let covering = false; // 片子正占着画面，三维先歇着
+// tick：左上角那块时间牌换一次
+function raiseCover(tick) {
+  if (!('cover' in document.body.dataset) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const film = $('city');
+  const lay = () => film.style.setProperty('--room', roomLeft());
+  cover = makeCover(film, seconds => {
+    setCovering(false);
+    player.begin(FADE - seconds); // 片子淡得快，开场就亮得快
+    tick();
+  });
+  film.src = '/cover';
+  lay();
+  addEventListener('resize', lay);
+  // 点一下画面，不看了，直接去开场
+  addEventListener('pointerup', event => event.target.closest('#desk, #hud, #almanac') || cover.leave());
+  cover.start();
+  setTimeout(() => cover.holds() && setCovering(true), 500); // 先让开场在底下画几帧，把要用的都备好，换过去时不卡
+}
+function setCovering(on) {
+  covering = on;
+  document.body.toggleAttribute('data-covering', on);
+  rest();
+}
+
 const vista = makeVista({
   ...{choose, improve},
   face: i => player?.visit.face(i),
@@ -287,6 +318,7 @@ function makeShow() {
     board: () => showBoard(),
     show: () => toShow(),
     sound() {
+      cover?.leave(); // 要听《钟》了
       loud = !loud;
       player.setSound(loud);
       hud.tools(scene(), loud, busy);
@@ -308,6 +340,7 @@ function makeShow() {
   player = makePlayer($('screen'), $('curtain'), {
     hour: () => hour,
     room: roomLeft,
+    city: open => cover?.glow(open) ?? null,
     mode(mode) {
       if (mode === 'works' && !busy) step = hud.works(player.film.script.stops, audit);
       if (scene() !== 'board') go(mode); // 已经切到时刻表了，放映机那边换幕就别再抢回来
@@ -319,19 +352,21 @@ function makeShow() {
     card: i => card(i),
     dive: () => hud.clearSign(), // 钻进卡片时字先退下去，进了片子再写新的
     watch: event => step(event),
-    tooSlow: () => fallBack('这台电脑放画面太吃力，先用时刻表。想看还可以点「回到画面」'),
+    tooSlow: () => fallBack('这台电脑放画面太吃力，先看平面的柱廊和报告。想看还可以点「回到画面」'),
     moon: ({x, y}) => almanac.place(x * innerWidth, y * innerHeight),
     bays: (...now) => vista.place(...now),
-    lost: () => fallBack('显卡停了一下，先用时刻表。刷新页面可以回到画面'),
+    lost: () => fallBack('显卡停了一下，先看平面的柱廊和报告。刷新页面可以回到画面'),
   });
   const tick = () => {
     hour = budapestHour();
     if (scene() !== 'landing') return;
-    hud.setClock(budapest.format(new Date()));
-    hud.setWhen('布达佩斯现在');
+    const live = !cover?.holds(); // 片子是以前拍的，不能写成「现在」
+    hud.setClock(live ? budapest.format(new Date()) : '');
+    hud.setWhen(live ? '布达佩斯现在' : '布达佩斯，从黄昏到入夜');
   };
   setInterval(tick, 1000);
   go('landing');
+  raiseCover(tick);
   tick();
   player.play();
 }

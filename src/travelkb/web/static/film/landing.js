@@ -6,17 +6,20 @@ import {Group, Vector3} from '../vendor/three.js';
 import {makeBanks} from './banks.js';
 import {random} from './crowd.js';
 import {makeLantern} from './fx.js';
+import {RADIUS} from './dial.js';
 import {GOLD, makeGate} from './gate.js';
 import {makeGlyphs} from './glyphs.js';
 import {makeCoda} from './coda.js';
 import {makeGalaxy} from './galaxy.js';
 import {makeNotes} from './notes.js';
+import {makePane} from './pane.js';
 import {BEAT, CODA, FIRST, LIGHTS, MELODY, STRIKES} from './score.js';
 import {bump, clamp, easeOut, mix, ramp, smooth} from './track.js';
 
 const HERO = {x: -21, y: 5.8, z: -6, turn: 0.24}; // 那座钟立在哪、朝哪偏一点
 const EYE = {z: 68, ahead: -60}; // 镜头站在哪、朝哪看
 const LENS = 50; // 镜头视角（度）
+const WIDEST = 0.78; // 光圈最多开几成
 const BRIDGE = -360; // 桥有多远
 const MOON = {at: 0.517, from: 0.16, to: 0.34, top: 0.62, r: 0.034}; // 月亮摆在画面横着的几成处，从多高升到多高，抬头看它时多高，它有多大（弧度）
 const PATH = [[18, 0, -420], [22, 0.8, -240], [34, 2, -60], [12, 3, 11], [-17, 4, 18], [-30, 8, 8]]; // prettier-ignore
@@ -33,6 +36,9 @@ export function makeLanding(stage) {
   const galaxy = makeGalaxy(stage);
   hero.group.position.set(HERO.x, HERO.y, HERO.z);
   hero.group.rotation.y = HERO.turn;
+  const pane = makePane(shared, RADIUS * WIDEST, hero.group.position); // 钟心里的城，藏在叶片后面
+  pane.mesh.position.z = -0.6;
+  hero.group.add(pane.mesh);
   const beat = {value: -1}; // 第二遍弹到第几拍：桥上的小灯照着它一盏一盏亮
   const banks = makeBanks(shared, [{city: 'Budapest', from: 330, to: -700}], [BRIDGE], beat);
   root.add(banks, hero.group, glyphs.mesh, lantern.mesh, notes.group, coda.group, galaxy.group);
@@ -40,7 +46,7 @@ export function makeLanding(stage) {
   scene.add(root);
 
   // t：开场第几秒；hour：布达佩斯现在几点；busy：等模型等了几秒，没在等就是 null；done：模型回来以后第几秒；
-  // room：表单左边空着的地方，占窗口宽的几成；up：抬头看月亮抬起来几成；phase：那天的月相；big：月亮半径要占窗口高的几成
+  // room：表单左边空着的地方，占窗口宽的几成；city(光圈开了几成)：要贴在钟心里的那段片子，没有就是 null；up：抬头看月亮抬起来几成；phase：那天的月相；big：月亮半径要占窗口高的几成
   function show(
     t,
     {
@@ -50,6 +56,7 @@ export function makeLanding(stage) {
       pointer = {x: 0, y: 0},
       wide = 1,
       room = 1,
+      city = () => null,
       up = 0,
       phase = 0.5,
       big = 0.1,
@@ -88,6 +95,7 @@ export function makeLanding(stage) {
     gatherSilver(now);
     flyLetters(now, busy !== null);
     aim(now, pointer);
+    openPane(now, city);
     ripple(t);
   }
 
@@ -116,11 +124,19 @@ export function makeLanding(stage) {
     u.uHand.value = Math.max(smooth(ramp(after, 2, 8)), wait);
     u.uArrive.value = (hour + wait * waited * 1.6) % 24; // 等的时候，指针慢慢往前走
     const bloom = smooth(ramp(t, CODA.halo - 0.9, CODA.halo + 3.4)); // 最后一个和弦响起，光圈跟着旋开
-    u.uAperture.value = clamp(mix(0.7 * bloom, 0.78, wait) + pull * 0.3);
+    u.uAperture.value = clamp(mix(0.7 * bloom, WIDEST, wait) + pull * 0.3);
     u.uTwist.value = t * 0.012 + waited * 0.05 + pull * 1.6;
     const lit = 0.4 * bump(after, 0, 5, 7, 18) + 0.3 * bump(t, CODA.halo - 0.1, CODA.halo + 0.5, CODA.halo + 1, CODA.halo + 5); // prettier-ignore
     u.uFlash.value = lit + wait * 0.12 + pull * 1.2;
     u.uTone.value.copy(GOLD);
+  }
+
+  // 钟心里的城。平时像隔着窗望出去，镜头扎进来的时候，窗越来越近，城就越来越贴着窗，始终填满洞口
+  const eye = new Vector3();
+  function openPane({side, pull}, city) {
+    const near = smooth(pull);
+    eye.set(side, 6.8, EYE.z).lerp(camera.position, near);
+    pane.show(city(hero.uniforms.uAperture.value), eye, 1 - 0.85 * near);
   }
 
   // 一盏河灯，在钟和月光之间慢慢漂。片子里带路的就是它

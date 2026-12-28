@@ -30,6 +30,8 @@ button:disabled{opacity:.35;cursor:default}
 #stage{position:fixed;inset:0;background:#000;z-index:0}
 #screen{width:100%;height:100%;display:block;touch-action:none}
 #curtain{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+/* 封面的片子：铺在表单左边那块空地上，右边化进夜色。窗口窄、表单盖在画面上的时候就铺满。落下来、淡出去都在 cover.js */
+#city{position:absolute;left:0;top:0;width:calc(100vw*min(1,var(--room,1) + .05));min-height:100vh;object-fit:cover;opacity:0;pointer-events:none;mask-image:linear-gradient(90deg,#000 calc(100% - 21vw),rgba(0,0,0,.5) calc(100% - 9vw),transparent)}
 body:not([data-scene=board]) :is(#board,#vista){display:none}
 body:is([data-scene=film],[data-scene=hall],[data-scene=works]) main{display:none}
 body[data-scene=hall] #screen{cursor:grab}
@@ -68,6 +70,7 @@ body:is([data-scene=landing],[data-scene=reading]) #textlabel{position:absolute;
 #hud::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(2,4,9,.46),transparent 24%)}
 #hud::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 46%,rgba(2,4,9,.72));transition:opacity .8s}
 body[data-scene=landing] #hud::after{opacity:.25} /* 开场底下只有两行小字，别把脚边的星河压暗 */
+body[data-scene=landing][data-covering] #hud::after{opacity:.8}
 
 #corner{position:absolute;left:var(--edge);top:clamp(22px,4.4vh,48px)}
 #clock{font-size:56px;line-height:1;letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums;animation:arrive .8s ease-out backwards}
