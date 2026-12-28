@@ -12,6 +12,8 @@ dependencies = [
     "starlette",
     "uvicorn",
     "jsonschema",
+    # 连 DeepSeek 时认对方身份用的根证书。线上的机器不一定带着，自己带一份
+    "certifi",
 ]
 
 [project.scripts]

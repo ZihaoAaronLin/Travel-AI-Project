@@ -10,13 +10,13 @@
 - 网页的画面照 Aaron 的意见改完一轮：柱廊是真的圣彼得广场，延时摄影上了封面，两侧的柱子换成了原图
 - **正在做**：两件。延时摄影修清晰度（Aaron：「视频好模糊……或者你进一步修复清晰度？」，时长不动）；
   把网页放到网上（Aaron：「我之前 bw 项目部署过到 vercel 上，我想如法炮制」「我想要正式版」），别人能贴自己的行程
-- 全部在 `claude/intelligent-mendel-d5gpf8` 分支，已推送；main 上只有最初那一次提交。980 条测试通过，15 条跳过
+- 全部在 `claude/intelligent-mendel-d5gpf8` 分支，已推送；main 上只有最初那一次提交。984 条测试通过，15 条跳过
 
 **等 Aaron**
 1. 封面那段延时摄影能不能公开。现在只在 Aaron 电脑的 photos/ 里；能公开就放进仓库，拉下来就有，网上也有
-2. 上线：照 README「放到网上」在 Vercel 里导入、填密钥、换分支、绑域名
-3. 没审过的测试 282 条，都在 tests/workflow：test_film_*、test_page_*、test_opening_score、test_almanac、test_web_show、test_web_cover、
-   test_online、test_deepseek。
+2. 上线：照 README「放到网上」先试 DeepSeek，再在 Vercel 里导入、填密钥、换分支、绑域名
+3. 没审过的测试 286 条，都在 tests/workflow：test_film_*、test_page_*、test_opening_score、test_almanac、test_web_show、test_web_cover、
+   test_online、test_deepseek、test_try_deepseek。
    旧柱廊的五个测试文件是 CC 没先问就删的，已经告诉 Aaron
 4. 江面和钟楼能不能定稿
 5. 1 月 4 到 6 日填「一月核验单」，4 日上午 10 点会提醒。填完怎么接着做，见 2026-12-23（续）「1 月核验怎么走」
@@ -82,13 +82,15 @@
   启动网页时终端会说一声封面有没有找到片子
 
 ### 放到网上（Aaron：「部署到 vercel？」「如法炮制」「我想要正式版」）
-- 代码写完了，还没有真的部署，也没有连过真的 DeepSeek：云端没有密钥，也连不上 vercel.com。
+- 代码写完了，还没有真的部署，也没有连过真的 DeepSeek：云端连不上 vercel.com；密钥 Aaron 答应生成一份，填在云端环境里。
+  另外写了 `scripts/try_deepseek.py`，上线前在自己电脑上跑一下，拿样例真抄一遍，和事先抄好的那份逐站对
+- 为什么是 DeepSeek：订阅不能给公开网站用，只能走按量付费的接口；照 bw 的做法，便宜，还能预充值封顶（Aaron 问过，同意了）
   用 Vercel 自己的打包工具打过包，把包单独跑起来，用假的模型从贴样例、选同名、让模型改到看结果走通了
 - 照「如法炮制」用 DeepSeek，环境变量的名字、限次（一分钟 8 次、一天 40 次）也和 bw 一样。换成 Claude 只要多写一个接法一样的文件
 - 后台什么都不记：一份核验（原文、表格、选过什么）压缩签名，写成一张票交给网页，下次带回来；结论不在票上，每次重新核。
   签名的密钥从模型密钥算出来，不用另外填
 - 样例事先抄好（docs/sample-trip.json，CC 照抄表格的规矩写的），不花钱，余额用完也能看。样例的日期补上了年份，过了元旦不会跑到下一年
-- 新加 45 条测试（test_online 20 条、test_deepseek 17 条、test_page_talk 8 条），埋了 23 处错，漏抓一处，补上以后都抓得住。Aaron 没有先审
+- 新加 49 条测试（test_online 20 条、test_deepseek 17 条、test_page_talk 8 条、test_try_deepseek 4 条），埋了 23 处错，漏抓一处，补上以后都抓得住。Aaron 没有先审
 - **bw 要留意**：DeepSeek 官方说 deepseek-chat 这个名字 2026 年 7 月 24 日就停用了，而 bw 默认用的正是它。
   没有在线上试过，但那边的 AI 参谋可能已经只会说「休眠」；在 Vercel 里给 bw 加一条 `DEEPSEEK_MODEL=deepseek-flash` 就行
 - bw 的做法：GitHub 导入 Vercel；密钥填在环境变量里；预充值当硬上限；内存里按 IP 限流；余额用完就得体降级；绑自己的域名，因为 vercel.app 在大陆基本打不开

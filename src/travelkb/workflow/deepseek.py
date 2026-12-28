@@ -6,9 +6,11 @@ JSON 模式只保证回来的是 JSON，不保证格式对，偶尔还会回一�
 """
 
 import json
+import ssl
 import urllib.error
 import urllib.request
 
+import certifi
 from jsonschema import Draft202012Validator
 
 from travelkb.workflow.claude_cli import LlmError, NoAnswer
@@ -18,6 +20,8 @@ MODEL = "deepseek-flash"  # 官方让用这个名字，它一直指向最新的 
 TIMEOUT_S = 50
 TRIES = 2
 FORMAT = "\n只输出一个 JSON 对象，别的什么都不写。它要符合这份 JSON Schema：\n"
+# 认谁签的证书。用自己带的一份，不靠机器上有没有
+TRUSTED = ssl.create_default_context(cafile=certifi.where())
 
 
 def ask_deepseek(
@@ -48,7 +52,7 @@ def _post(asked: dict, key: str, url: str) -> bytes:
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
     request = urllib.request.Request(url, json.dumps(asked).encode(), headers)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as reply:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_S, context=TRUSTED) as reply:
             return reply.read()
     except urllib.error.HTTPError as err:
         # 只说号码：401 密钥不对，402 余额用完，429 太忙。原话里可能带着密钥的一截

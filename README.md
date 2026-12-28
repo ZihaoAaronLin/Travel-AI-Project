@@ -72,6 +72,12 @@
 
 放在 Vercel 上，别人打开网址就能用。规则、数据、画面和本机是同一套，抄表格和出主意换成 DeepSeek。
 
+先在自己电脑上试一次 DeepSeek 通不通，它会问你要密钥，输的时候不显示，也不保存：
+
+```bash
+uv run python scripts/try_deepseek.py
+```
+
 1. 在 [vercel.com](https://vercel.com) 选 Add New、Project，导入这个仓库。Environment Variables 里填 `DEEPSEEK_API_KEY`，然后 Deploy
 2. 第一次部署的是 `main`，上面还没有代码，打开是空的。到 Settings、Environments、Production，把 Branch Tracking 换成开发分支，
    再到 Deployments 里重新部署一次。以后每次推送都会自己更新
