@@ -12,7 +12,7 @@ const LAMP = {open: 1, twin: 0.7, mist: 0.36}; // 进得去的灯全亮；同名
 const TURN = 3.2; // 转身多快
 const PLUNGE = 1.7; // 第几秒开始俯冲
 const BELLS = [4.2, 3.4, 2.7, 2.1, 1.6, 1.18, 0.83, 0.54, 0.28]; // 收拢前几秒各敲一声小铃，越来越密
-const LIGHT = 0.8; // 刚进来，画面从全黑亮起来要几秒
+const LIGHT = 0.9; // 刚进来、刚上到穹顶，画面从全黑亮起来要几秒
 export const NAMED = LANDING + 2.6; // 第几秒站名才出来
 const GAZE = 8; // 站名出来以后，在夜里站几秒，天才开始亮
 
@@ -87,7 +87,8 @@ export function makeVisit(set, play, on) {
     eye.aside = mix(eye.aside, t < LANDING ? 0 : eye.push, 1 - Math.exp(-dt * 5));
     daybreak(dt);
     now = {power: every(lamp), shut: every(gate)};
-    set.show(t, {...now, ...eye, dawn, dt, fade: 1 - smooth(ramp(t, born, born + LIGHT))});
+    const lit = t < 0 ? born : Math.max(born, 0); // 片头结束在黑里，穹顶那张重新亮一次
+    set.show(t, {...now, ...eye, dawn, dt, fade: 1 - smooth(ramp(t, lit, lit + LIGHT))});
     ring();
     const words = bump(t, LANDING - 0.4, LANDING + 0.3, LANDING + 1.7, LANDING + 2.4); // 四排并成一排，那句话才出来
     on.bays?.(set.places(bays), t >= NAMED, smooth(ramp(dawn, SPARK - 4, SPARK + 2)), t < NAMED ? words : null); // prettier-ignore

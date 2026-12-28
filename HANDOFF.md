@@ -18,7 +18,7 @@
   改好了门先落下去，灯才亮。柱子从头到尾一根都不动，有测试盯着
 - 天亮和镀金边留着，换到了真石头上。月亮、河、链子桥、方尖碑顶的日出、珀涅罗珀的特写都不在了
 - 换掉的测试：test_film_colonnade、flight、prelude、weather、statue 五个文件删了，visit、dawn 两个重写，因为要测的东西换了；
-  新的是 test_film_arm 19 条、arrive 13 条、reel 6 条、rome 4 条、visit 24 条、dawn 10 条，test_page_words 加 1 条，
+  新的是 test_film_arm 19 条、arrive 13 条、reel 6 条、rome 4 条、visit 26 条、dawn 10 条，test_page_words 加 1 条，
   test_opening_score 加 2 条（慢板和原谱一致、加的低音都在和弦里），test_film_sound 加 1 条。
   埋了 23 处错，漏抓两处，改紧以后都抓得住。Aaron 没有先审
 - 站太多的行程：左右一共 32 间，超过 32 站就几站合用一间，有一站进不去这一间就关着；时刻挤在一起就先写要改的，写不下的左右键和报告里照样有

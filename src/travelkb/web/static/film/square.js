@@ -232,14 +232,17 @@ const makeWall = own =>
     void main() {
       float a = atan(vP.x, -vP.z), side = a < 0. ? -1. : 1., t = (abs(a) - FIRST) / BAY, k = floor(t),
         g = fract(t);
+      // 飞进来的时候，从柱廊东头望得见它的尽头：越往外越矮、越暗，不许齐刷刷地断掉
+      float out_ = smoothstep(1.34, 1.70, abs(a));
+      if (vP.y > mix(${f(WALL.high)}, 0., out_)) discard;
       float u = (a - (${f(WALL.phase)})) / ${f(WALL.wide)}, m = 1. - abs(mod(u, 2.) - 1.);
       vec2 at = vec2(m, (${f(WALL.high)} - vP.y) / ${f(WALL.high - WALL.low)});
       vec3 c = gild(unscreen(textureGrad(uWall, at, vec2(fwidth(u), 0.), vec2(0., fwidth(at.y))).rgb));
       float power = mix(lampAt(side, k), lampAt(side, k + (g < .5 ? -1. : 1.)),
         .5 * smoothstep(.3, .5, abs(g - .5)));
       if (t < 0.) power = .3;
-      gl_FragColor = vec4(c * mix(vec3(1.), vec3(1.10, 1., .84), power) * (.35 + 2.6 * power + .8 * uDay),
-        1.);
+      float bright = (.35 + 2.6 * power + .8 * uDay) * (1. - out_);
+      gl_FragColor = vec4(c * mix(vec3(1.), vec3(1.10, 1., .84), power) * bright, 1.);
     }
   `,
   );
@@ -280,6 +283,7 @@ function gallery() {
     vault,
     [[ROWS[3] - THICK, up], [ROWS[2] + THICK, up]],
     [[ROWS[0] - 1.2, FLOOR], [ROWS[3] + 1.4, FLOOR]],
+    [[ROWS[0] + 0.06, -1.7], [ROWS[0] + 0.06, LOW + 0.2]], // 照片下沿到广场地面之间那条缝，从高处看会漏出天来
   ]; // prettier-ignore
   return new Carving().sweep(pieces, -1.25, 1.25, 150).geometry();
 }
@@ -302,7 +306,7 @@ const makeStone = own =>
     varying vec3 vP, vN;
     ${PHOTO}
     ${BAYS}
-    void main() {
+    ${FROM_DOME} void main() {
       vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
       float a = atan(vP.x, -vP.z), side = a < 0. ? -1. : 1., t = (abs(a) - FIRST) / BAY;
       // 广场上的灯漏进来一点
@@ -318,7 +322,9 @@ const makeStone = own =>
           * (22. * max(dot(n, to / sqrt(d2)) * .9 + .1, 0.) / (d2 + 3.) + .12 / (1. + d2 * .03));
       }
       float grain = .93 + .07 * sin(vP.y * 21. + sin(vP.y * 7.3) * 2.);
-      gl_FragColor = vec4(gild(vec3(.62, .555, .475) * light * grain), 1.);
+      vec3 c = gild(vec3(.62, .555, .475) * light * grain);
+      if (uAir > 0.) c = mix(c, fromDome(vP), uAir); // 横梁、台阶从正面露出来一条边，也得是照片的颜色
+      gl_FragColor = vec4(c, 1.);
     }
   `,
   });
@@ -434,13 +440,14 @@ const makeFountain = own =>
     fragmentShader: `
     varying vec2 vAt;
     uniform sampler2D uFountain;
-    uniform float uDay;
+    uniform float uDay, uAir;
     ${PHOTO}
     void main() {
       vec4 c = texture2D(uFountain, vAt);
       if (c.a < .01) discard;
       vec3 stone = (.2 + .8 * smoothstep(.02, .8, dot(c.rgb, vec3(.3, .55, .15)))) * vec3(.19, .20, .235);
-      gl_FragColor = vec4(mix(gild(unscreen(c.rgb)), stone, uDay * .75), c.a);
+      vec3 lit = gild(unscreen(c.rgb)) * (1. + 3. * uAir); // 从高处看，它是广场上最亮的一处
+      gl_FragColor = vec4(mix(lit, stone, uDay * .75), c.a);
     }
   `,
   });
@@ -473,7 +480,7 @@ const makeBasin = own =>
     fragmentShader: `
     varying float vKind;
     varying vec3 vP;
-    uniform float uTime;
+    uniform float uTime, uAir;
     void main() {
       vec2 at = vP.xz - vec2(${f(FOUNTAIN.x)}, ${f(FOUNTAIN.z)});
       float r = length(at), wave = sin(r * 9. - uTime * 3.1) * .5 + sin(at.x * 7. + uTime * 1.7) * .3
@@ -485,6 +492,10 @@ const makeBasin = own =>
       vec3 rim = mix(vec3(.21, .165, .125), vec3(.055, .048, .043), smoothstep(5.5, 6.0, r)) * grain
         * (1. - .5 * joint) * (.7 + .5 * smoothstep(-.64, -.45, vP.y));
       vec3 water = vec3(.55, .43, .31) * (1. + .35 * wave) * mix(1.25, .6, r / 5.5);
+      // 从高处看，水底的灯把整个池子照得发白，照着穹顶那张照片里另一座喷泉调的
+      water = mix(water, vec3(.60, .36, .14) + vec3(2.6, 1.8, .9) * exp(-pow((r - 2.7) / 1.5, 2.)), uAir);
+      wall = mix(wall, vec3(.10, .060, .026), uAir);
+      rim = mix(rim, vec3(.40, .25, .10), uAir);
       vec3 c = vKind < .5 ? wall : vKind < 1.5 ? rim : vKind < 2.5 ? vec3(.62, .48, .35) : water;
       gl_FragColor = vec4(c, 1.);
     }

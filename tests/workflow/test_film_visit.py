@@ -216,6 +216,18 @@ def test_one_click_skips_to_the_dome_another_hurries_you_down(visit):
     assert still["t"] < visit.LANDING + 8  # 已经站在石盘上，再点也不会快进
 
 
+@pytest.mark.parametrize("skipped", [False, True])
+def test_the_view_from_the_dome_comes_up_out_of_the_dark(visit, skipped):
+    # 片头最后一个镜头是暗下去的，穹顶那张也要慢慢亮起来，不许从黑里一下子跳出来
+    lands = 2 if skipped else visit.REEL
+    steps = [[2, "hurry", None]] if skipped else []
+    seen = visit("open", look=frames(lands + 0.05, lands + 2), start="far", steps=steps)
+    fades = [now["fade"] for now in seen if now["t"] >= 0]
+    assert fades[0] > 0.9
+    assert fades[-1] == 0
+    assert all(0 <= a - b < 0.13 for a, b in itertools.pairwise(fades))
+
+
 def test_it_goes_dark_only_when_you_come_in(visit):
     start, soon, swapped = visit(
         "open", look=[0, 40.0, 41.1], start="far", steps=[[41, "trip", ["shut"]]]
@@ -235,7 +247,7 @@ def test_a_trip_changed_on_the_way_does_not_stop_the_film(visit, when):
     for a, b in itertools.pairwise(seen):
         assert 0 < b["t"] - a["t"] < 0.1
     for now in seen:
-        assert now["fade"] == 0
+        assert now["fade"] == 0 or 0 <= now["t"] < 1  # 只有上到穹顶那一下，是从黑里亮起来的
         if now["t"] < visit.LANDING - 0.4:  # 还没踏上石盘，一盏灯都不许先亮，门落下去也不出声
             assert max(now["power"]) == 0
             assert "open" not in now["played"]

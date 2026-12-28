@@ -79,7 +79,7 @@ export function makeDome(own, {photo, facade, arc}) {
   };
   const plain = paint('gl_FragColor = vec4(fromDome(vP) * min(uAir * 2., 1.), 1.);');
 
-  add(flat(-0.6, 20000), city(paint), -3);
+  add(flat(-1.75, 20000), city(paint), -3); // 比广场最低的地方还低一点，不然会盖住喷泉的水
   for (const turn of [() => {}, south]) (turn(add(roof(), plain, 1)), turn(add(wing(), plain, 1)));
   south(add(arc, paint(SOUTH, facade), 2));
   add(new Carving().face([[NEAR.x, 20, -140], [NEAR.x, 20, 210], [NEAR.x, 75, 210], [NEAR.x, 75, -140]], [1, 0, 0]).geometry(), saints(paint), 8); // prettier-ignore
