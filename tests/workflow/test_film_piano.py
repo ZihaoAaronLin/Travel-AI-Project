@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="没装 node")
 
 ASK = """
 import {makeSound} from './sound.js';
-import {BEAT, SOUNDS} from './score.js';
+import {BEAT, LENTO, SLOW, SOUNDS} from './score.js';
 import {RECORDINGS} from './steinway.js';
 
 const made = {oscillator: 0, recording: 0, noise: 0};
@@ -56,13 +56,16 @@ const piano = {get: key => ['a', 'b'].map(take => ({buffer: {key, take}, from: 0
 const sound = makeSound(context, piano);
 SOUNDS.forEach(one => sound.perform(one, one.at, BEAT / 2));
 const opening = pressed.splice(0);
+LENTO.forEach(one => sound.perform(one, one.at, SLOW / 2));
+const lento = pressed.splice(0);
 JSON.parse(process.argv[2]).forEach(name => {
   for (let i = 0; i < 6; i++) sound.play(name, 1); // 有的提示每次弹得不一样，多叫几遍
 });
-console.log(JSON.stringify({made, opening, cues: pressed, recordings: RECORDINGS}));
+console.log(JSON.stringify({made, opening, lento, cues: pressed, recordings: RECORDINGS}));
 """
 
 CUES = "rise near open lock shut leap mist twin ghost night rest finale read pull turn".split()
+CUES += "dark lift dive bell".split()  # 进柱廊的片头
 
 
 @pytest.fixture(scope="module")
@@ -85,7 +88,7 @@ def test_no_note_is_synthesised(played):
 
 def test_every_key_played_has_a_recording(played):
     recorded = {name[:-1] for name in played["recordings"]}
-    assert {key for key, _ in played["opening"] + played["cues"]} <= recorded
+    assert {key for key, _ in played["opening"] + played["lento"] + played["cues"]} <= recorded
 
 
 def test_the_list_and_the_folder_agree(played):

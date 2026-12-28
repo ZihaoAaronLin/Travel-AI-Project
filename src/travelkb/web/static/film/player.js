@@ -11,7 +11,7 @@ import {makeFilm} from './film.js';
 import {makeHall} from './hall.js';
 import {makeLanding} from './landing.js';
 import {makePiazza} from './piazza.js';
-import {BEAT, CODA, SOUNDS} from './score.js';
+import {BEAT, CODA, SLOW, SOUNDS} from './score.js';
 import {flatten} from './script.js';
 import {makeSound} from './sound.js';
 import {makeStage} from './stage.js';
@@ -107,6 +107,7 @@ export function makePlayer(canvas, curtain, on) {
   let loud = false;
   let ringing = false; // 开场这一遍要不要把《钟》弹出声
   const play = name => loud && sound?.play(name);
+  const sing = note => loud && sound?.perform(note, context.currentTime + 0.01, SLOW / 2); // 片头里的一个音
   async function setSound(wanted) {
     loud = wanted;
     if (wanted && !context) {
@@ -141,7 +142,7 @@ export function makePlayer(canvas, curtain, on) {
     }
   }
   const watch = makeWatch(works, play, on);
-  const visit = makeVisit(piazza, play, on);
+  const visit = makeVisit(piazza, one => (one.kind ? sing(one) : play(one)), on);
 
   // ---- 换幕 ----
 

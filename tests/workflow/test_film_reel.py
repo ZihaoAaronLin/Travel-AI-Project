@@ -18,7 +18,8 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="没装 node")
 
 # spot：屏幕上一点看到的是照片上哪一点（0 到 1）。和 plates.js 的着色器同一套算法，另写一遍来对
 ASK = """
-import {CUES, PHOTOS, REEL, reelAt} from './reel.js';
+import {PHOTOS, REEL, reelAt} from './reel.js';
+import {LENTO} from './score.js';
 import {LENSES} from './lenses.js';
 const rad = Math.PI / 180;
 function spot(now, x, y, aspect) {
@@ -43,14 +44,16 @@ const frames = Array.from({length: Math.ceil(REEL * 30)}, (_, i) => {
   const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]];
   return {t, ...now, corners: corners.map(([x, y]) => spot(now, x, y, 16 / 9))};
 });
-console.log(JSON.stringify({REEL, PHOTOS, CUES, lenses: Object.keys(LENSES), frames}));
+const chords = LENTO.filter(one => one.under).map(one => one.at - REEL);
+const notes = LENTO.map(one => one.at - REEL);
+console.log(JSON.stringify({REEL, PHOTOS, notes, chords, lenses: Object.keys(LENSES), frames}));
 """
 
 
 @pytest.fixture(scope="module")
 def told(tmp_path_factory):
     folder = tmp_path_factory.mktemp("reel")
-    for name in ("reel.js", "lenses.js", "track.js"):
+    for name in ("reel.js", "lenses.js", "score.js", "track.js"):
         shutil.copy(STATIC / "film" / name, folder)
     (folder / "package.json").write_text('{"type": "module"}')
     (folder / "ask.js").write_text(ASK)
@@ -99,10 +102,12 @@ def test_the_camera_never_jerks_within_a_shot(told):
             assert abs(pace[1] - pace[0]) < 0.02
 
 
-def test_each_shot_has_its_own_note(told):
+def test_every_cut_falls_on_a_new_chord(told):
+    # 片头弹的是《钟》的前半句，一秒一个音，24 个音就是 24 秒。左手一换和弦，镜头就切
     starts = [f["t"] for a, f in itertools.pairwise(told["frames"]) if a["shot"] != f["shot"]]
-    at = [cue[0] for cue in told["CUES"]]
-    assert len(at) == len(told["PHOTOS"])
-    assert at == sorted(at)
-    for start, note in zip([-told["REEL"], *starts], at, strict=True):
-        assert 0 <= note - start < 0.4
+    assert len(starts) == len(told["PHOTOS"]) - 1
+    for start, chord in zip(starts, told["chords"], strict=False):
+        assert start == pytest.approx(chord, abs=1 / 29)
+    assert told["notes"][0] == pytest.approx(-told["REEL"])
+    assert len(told["notes"]) == 24
+    assert -told["notes"][-1] == pytest.approx(told["REEL"] / 24)  # 最后一个音响完，正好起飞

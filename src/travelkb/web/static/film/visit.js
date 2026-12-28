@@ -4,7 +4,8 @@
 import {COUNT, plan} from './arm.js';
 import {LANDING} from './arrive.js';
 import {LASTS, SPARK} from './dawn.js';
-import {CUES, REEL} from './reel.js';
+import {REEL} from './reel.js';
+import {LENTO} from './score.js';
 import {bump, clamp, mix, ramp, smooth} from './track.js';
 
 const LAMP = {open: 1, twin: 0.7, mist: 0.36}; // 进得去的灯全亮；同名没选的半亮；说不准的只有一点光；其余是黑的
@@ -15,7 +16,7 @@ const LIGHT = 0.8; // 刚进来，画面从全黑亮起来要几秒
 export const NAMED = LANDING + 2.6; // 第几秒站名才出来
 const GAZE = 8; // 站名出来以后，在夜里站几秒，天才开始亮
 
-// set：布景，见 piazza.js；play：放声音；on：把每一站在屏幕上的位置告诉页面
+// set：布景，见 piazza.js；play：放一声提示（名字），或者弹一个音（见 score.js 的 LENTO）；on：把每一站在屏幕上的位置告诉页面
 export function makeVisit(set, play, on) {
   let bays = []; // 每一站在哪一间，见 arm.js 的 plan
   let t = 0; // 第几秒。0 是从穹顶起飞，负的是前面的片头
@@ -92,9 +93,10 @@ export function makeVisit(set, play, on) {
     on.bays?.(set.places(bays), t >= NAMED, smooth(ramp(dawn, SPARK - 4, SPARK + 2)), t < NAMED ? words : null); // prettier-ignore
   }
 
-  // 片头一个镜头一个低音；上到穹顶一声，俯冲时一阵风，滑过来的路上小铃越敲越密，四排收拢时一个和弦；落下去一扇门，响一声
+  // 片头弹一遍慢板；上到穹顶一声，俯冲时一阵风，滑过来的路上小铃越敲越密，四排收拢时一个和弦；落下去一扇门，响一声
   const gather = LANDING - 0.5;
-  const cues = [...CUES, [0.05, 'lift'], [PLUNGE, 'dive'], ...BELLS.map(one => [gather - one, 'bell']), [gather, 'rest']].sort(([a], [b]) => a - b); // prettier-ignore
+  const tune = LENTO.map(note => [note.at - REEL, note]);
+  const cues = [[-REEL, 'dark'], ...tune, [0.05, 'lift'], [PLUNGE, 'dive'], ...BELLS.map(one => [gather - one, 'bell']), [gather, 'rest']].sort(([a], [b]) => a - b); // prettier-ignore
   function ring() {
     if (heard < cues.length && t > cues[heard][0]) play(cues[heard++][1]);
     if (!was) return;

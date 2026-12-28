@@ -107,7 +107,8 @@ const LINGER = {
   },
 };
 // 踏板半小节换一次：第 beat 拍弹下去的音，响到下一次换踏板。最后落回主音以后，一直踩到收尾的和弦
-const held = beat => (beat < CLOSE ? 3 - ((beat + 2) % 3) : END - beat) * BEAT + 0.12;
+const pedal = beat => 3 - ((beat + 2) % 3); // 离下一次换踏板还有几拍
+const held = beat => (beat < CLOSE ? pedal(beat) : END - beat) * BEAT + 0.12;
 const played = beat => ({loud: TOUCH[beat], hold: held(beat), late: LINGER[beat] ?? 0});
 
 // 光环亮起来的时候，从最低的 B 一路滚上去。这个和弦是我们自己加的，不过原谱下一段正好转到 B 大调
@@ -128,6 +129,30 @@ export function frequency(note) {
   const [letter, sharp, octave] = parts(note);
   return 440 * 2 ** ((octave * 12 + SEMITONES[letter] + sharp - (4 * 12 + SEMITONES.A)) / 12);
 }
+
+// ---- 慢板：进柱廊的片头 ----
+
+// 还是前半句，放慢到一秒一个音，24 个音正好 24 秒。左手一换和弦，镜头就切一次，见 reel.js。
+// 原谱这几小节的左手没有这么低。最底下的音是我们加的，只加和弦里的音：第几个旋律音底下，加哪几个
+export const SLOW = 1;
+const BASS = {
+  5: ['G#1', 'G#2'],
+  8: ['B1', 'B2'],
+  11: ['D#2', 'D#3'],
+  14: ['D#2', 'A#3'],
+  17: ['G#1', 'G#2'],
+  20: ['Cx2', 'B2'],
+  23: ['D#2', 'D#3'],
+};
+// under：跟这个音一起按下去的左手，从低往高
+export const LENTO = MELODY.map((note, i) => ({
+  at: i * SLOW,
+  kind: 'lento',
+  notes: [note, BELLS[i]].map(frequency),
+  under: HARP[i + 1] && [...BASS[i + 1], ...HARP[i + 1]].map(frequency),
+  loud: TOUCH[i] * 0.66,
+  hold: pedal(i) * SLOW + 0.5,
+}));
 
 // 开场里会响的每一样，按先后排好。放映机只管到点了叫哪一个
 export const SOUNDS = [

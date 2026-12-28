@@ -5,6 +5,7 @@
 """
 
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -76,10 +77,21 @@ D#5/D#6+D#4,G#4,B4 G#5/B5 D#6/D#7 D#5/D#6+D#3,C#4,Fx4 Fx5/A#5 D#6/D#7
 G#2/B3 D#4/G#4 D#5/G#5 B5/D#6 G#6
 """.split()
 
+
+def number(name: str) -> int:
+    """第几个键：D#5 是 75，A4 是 69。x 是重升。"""
+    letter = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[name[0]]
+    return 12 * (int(name[-1]) + 1) + letter + {"#": 1, "x": 2}.get(name[1], 0)
+
+
+def hz(name: str) -> float:
+    return 440 * 2 ** ((number(name) - 69) / 12)
+
+
 ASK = """
 import * as score from './score.js';
 const {MELODY, BELLS, BARS, STRIKES, HARP, INTRO, ANSWER, CODA, SOUNDS, BEAT} = score;
-const {AGAIN, LIGHTS} = score;
+const {AGAIN, LIGHTS, LENTO, SLOW} = score;
 const {frequency, staffStep} = score;
 const notes = MELODY.map((note, i) => {
   return {note, bell: BELLS[i], at: STRIKES[i], hz: frequency(note), step: staffStep(note)};
@@ -87,7 +99,7 @@ const notes = MELODY.map((note, i) => {
 const [e, f] = [staffStep('E4'), staffStep('F5')];
 const sounds = SOUNDS.map(({at, kind}) => ({at, kind}));
 const more = {harp: HARP, intro: INTRO, answer: ANSWER, coda: CODA, beat: BEAT, sounds};
-Object.assign(more, {again: AGAIN, lights: LIGHTS});
+Object.assign(more, {again: AGAIN, lights: LIGHTS, lento: LENTO, slow: SLOW});
 console.log(JSON.stringify({notes, bars: BARS, a: frequency('A4'), e, f, ...more}));
 """
 
@@ -106,6 +118,34 @@ def score(tmp_path_factory) -> dict:
 def test_the_first_phrase_is_the_one_in_print(score):
     assert [one["note"] for one in score["notes"]] == AS_PRINTED
     assert len(AS_PRINTED) == 24  # 一个音一个钟点，不多不少
+
+
+def test_the_slow_version_is_the_same_phrase(score):
+    # 进柱廊的片头弹的还是前半句：24 个音、每个音后面的小铃、左手的和弦，一个不改，
+    # 只是放慢到一秒一个音
+    slow = score["lento"]
+    assert [one["at"] for one in slow] == [pytest.approx(i * score["slow"]) for i in range(24)]
+    for one, printed in zip(slow, score["notes"], strict=True):
+        assert one["notes"] == pytest.approx([hz(printed["note"]), hz(printed["bell"])])
+    for beat, chord in LEFT_HAND.items():
+        keys = chord.split()
+        assert slow[beat - 1]["under"][-len(keys) :] == pytest.approx([hz(key) for key in keys])
+    assert [n for n, one in enumerate(slow, 1) if one.get("under")] == list(LEFT_HAND)
+
+
+def test_the_low_notes_we_added_belong_to_the_chord(score):
+    # 原谱这几小节的左手没有这么低，最底下几个音是我们加的，只许按和弦里的音。
+    # 从第 5 个音起，和弦依次是：主、主、属、属、主、重属、属
+    tonic, dominant, second = "G# B D#", "D# Fx A#", "A# Cx E# G# B"
+    harmony = dict(
+        zip(LEFT_HAND, (tonic, tonic, dominant, dominant, tonic, second, dominant), strict=True)
+    )
+    for beat, names in harmony.items():
+        allowed = {number(f"{name}4") % 12 for name in names.split()}
+        added = score["lento"][beat - 1]["under"][: -len(LEFT_HAND[beat].split())]
+        assert added
+        for pitch in added:
+            assert round(69 + 12 * math.log2(pitch / 440)) % 12 in allowed, (beat, pitch)
 
 
 def test_bar_lines_fall_where_the_score_has_them(score):

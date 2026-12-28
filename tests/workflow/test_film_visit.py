@@ -58,8 +58,8 @@ console.log(JSON.stringify({LANDING, REEL, seen}));
 @pytest.fixture(scope="module")
 def visit(tmp_path_factory):
     folder = tmp_path_factory.mktemp("visit")
-    for name in ("visit.js", "arm.js", "arrive.js", "dawn.js", "reel.js", "track.js"):
-        shutil.copy(FILM / name, folder)
+    for name in "visit arm arrive dawn reel score track".split():
+        shutil.copy(FILM / f"{name}.js", folder)
     (folder / "package.json").write_text('{"type": "module"}')
     (folder / "ask.js").write_text(ASK)
 
@@ -207,7 +207,7 @@ def test_one_click_skips_to_the_dome_another_hurries_you_down(visit):
     [dome] = visit("open", look=[2.1], start="far", steps=[[2, "hurry", None]])
     assert 0 <= dome["t"] < 0.3
     assert dome["played"].count("lift") == 1  # 跳过去的那几声不补
-    assert len(dome["played"]) <= 2
+    assert sum(isinstance(one, dict) for one in dome["played"]) <= 3  # 片头那 24 个音，只听到头几个
     [there] = visit(
         "open", look=[5.2], start="far", steps=[[2, "hurry", None], [2.5, "hurry", None]]
     )

@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="没装 node")
 
 ASK = """
 import {makeSound} from './sound.js';
-import {BEAT, SOUNDS} from './score.js';
+import {BEAT, LENTO, SLOW, SOUNDS} from './score.js';
 
 // 假声卡：节点随便连，参数随便调，只有声源的开和停记下来
 function card() {
@@ -51,6 +51,10 @@ const opening = card();
 const sound = makeSound(opening.context);
 SOUNDS.forEach(one => sound.perform(one, one.at, BEAT / 2));
 
+const slow = card();
+const hands = makeSound(slow.context);
+LENTO.forEach(one => hands.perform(one, one.at, SLOW / 2));
+
 const names = JSON.parse(process.argv[2]);
 const cues = Object.fromEntries(names.map(name => {
   const one = card();
@@ -59,12 +63,14 @@ const cues = Object.fromEntries(names.map(name => {
 }));
 const last = SOUNDS.at(-1).at;
 const [idle, music] = [quiet.played, opening.played];
-console.log(JSON.stringify({offers, last, idle, opening: music, cues}));
+const left = LENTO.flatMap(one => one.under ?? []).length; // 左手一共几个音
+const lento = {played: slow.played, last: LENTO.at(-1).at, left};
+console.log(JSON.stringify({offers, last, idle, opening: music, lento, cues}));
 """
 
 # 放映机会叫到的每一种声音，见 player.js 和 script.js
 CUES = "rise near open lock shut leap mist twin ghost night rest finale read pull turn".split()
-CUES += "dark fold hand face word lift dive bell".split()  # 进柱廊的片头，见 visit.js
+CUES += "dark lift dive bell".split()  # 进柱廊的片头，见 visit.js
 
 
 @pytest.fixture(scope="module")
@@ -89,6 +95,12 @@ def test_the_opening_falls_silent_when_the_music_is_over(heard):
     assert all(one["to"] is not None for one in heard["opening"]), "有声音开了就没人管它停"
     # 最后那个和弦以后，留几秒余音，就该静
     assert max(one["to"] for one in heard["opening"]) < heard["last"] + 8
+
+
+def test_the_slow_version_falls_silent_too(heard):
+    slow = heard["lento"]
+    assert len(slow["played"]) == 24 * 2 + slow["left"]  # 一个音跟一声小铃，再加左手
+    assert max(one["to"] for one in slow["played"]) < slow["last"] + 5
 
 
 @pytest.mark.parametrize("name", CUES)
