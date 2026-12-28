@@ -11,8 +11,8 @@
 - data/：事实源（YAML，人工核验），唯一真相来源；build/：scripts/build_db.py 生成的 SQLite，不进 git
 - src/travelkb/core/：纯逻辑，不依赖 MCP；src/travelkb/server.py：MCP 薄适配层
 - src/travelkb/workflow/：代码编排的核验流程（第 5 阶段）。只有「把行程抄成表格」和「出主意改行程」用模型，其余是代码
-- src/travelkb/web/：只在本机跑的核验网页，状态都存在后台。static/ 是页面用的脚本和样式，其中 film/ 是画面（见 docs/SHOW.md），
-  vendor/ 是第三方库，不要手改
+- src/travelkb/web/：只在本机跑的核验网页，状态都存在后台。static/ 是页面用的脚本和样式，其中 film/ 是画面：
+  动画面、声音、素材之前，先读 docs/SHOW.md 开头「Aaron 定过的规矩」；vendor/ 是第三方库，不要手改
 - tests/unit/ 用 fixtures 假数据测逻辑；tests/golden/ 用真实数据跑金标准；eval/ 端到端评测
 
 ## 铁律
@@ -24,7 +24,8 @@
 6. 不许编造数据。data/ 里的事实只来自我核验过的官方来源；你起草的条目标 review: draft（status 字段专指营业状态）
 7. YAML 里的时间一律加引号（"10:00"）：不加引号会被解析成整数 600
 8. 函数短小，不直观的逻辑写注释。我要能在面试里讲清每一行
-9. 每次会话结束更新 HANDOFF.md：做了什么、没做完什么、下一步、已知问题
+9. 每一步都更新 HANDOFF.md，不等会话结束：每次提交都带上它，我定了什么、验收了什么也当场记。
+   顶上「现在」一节随时准确（等我做什么、下一步、已知问题），下面按日期记做了什么。开新会话先读「现在」
 
 ## 常用命令
 - uv run pytest
