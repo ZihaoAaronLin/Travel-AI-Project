@@ -264,7 +264,10 @@ def site(tmp_path_factory):
 def test_only_the_page_and_its_files_go_online(site):
     out, _ = site
     assert {path.name for path in out.iterdir()} == {"index.html", "static"}
-    assert "<body data-online" in (out / "index.html").read_text(encoding="utf-8")
+    page = (out / "index.html").read_text(encoding="utf-8")
+    assert "<body data-online" in page
+    film = re.search(r'<body [^>]*data-cover="([^"]+)"', page)[1]  # 封面的片子线上也有
+    assert (out / film.lstrip("/")).is_file()
     ours = ROOT / "src" / "travelkb" / "web" / "static"
     sent = {path.relative_to(out / "static") for path in (out / "static").rglob("*")}
     assert sent == {path.relative_to(ours) for path in ours.rglob("*")}

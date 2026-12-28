@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 HOST = "127.0.0.1"  # 只有这台电脑能打开
 PAGE = Path(__file__).with_name("index.html")
 STATIC = Path(__file__).with_name("static")
+FILM = "/static/cover.mp4"  # 仓库里带的那段封面片子，Aaron 自己拍的延时摄影
 FILMS = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}
 # 页面不许从外面加载任何东西，也不许往别处发。放到网上时 vercel.json 里写的是同一句，有测试对着
 CSP = (
@@ -56,10 +57,12 @@ def create_app(
     photos: Path | None = None,
     online: Online | None = None,
     planner: Llm | None = None,
+    film: str = "",
 ) -> Starlette:
     """photos：放自己拍的东西的文件夹，不进仓库。里面有 cover.mp4 之类的片子，就放在封面上。
 
     planner：出主意改行程用的模型。不给就和抄表格的是同一个。
+    film：photos 里没有的时候，封面放哪一段，写网址；空着就不放。
     """
     desk = OnlineDesk(llm, today, online, planner) if online else Desk(llm, today, planner)
 
@@ -74,6 +77,8 @@ def create_app(
         html = PAGE.read_text(encoding="utf-8")
         if cover_film(photos):
             html = html.replace("<body ", "<body data-cover ", 1)  # 告诉页面有片子可放
+        elif film:
+            html = html.replace("<body ", f'<body data-cover="{film}" ', 1)
         return HTMLResponse(html, headers={"Content-Security-Policy": CSP})
 
     async def cover(request: Request) -> Response:

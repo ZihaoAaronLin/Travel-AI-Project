@@ -74,6 +74,8 @@ body:is([data-scene=landing],[data-scene=reading]) #textlabel{position:absolute;
 #hud::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 46%,rgba(2,4,9,.72));transition:opacity .8s}
 body[data-scene=landing] #hud::after{opacity:.25} /* 开场底下只有两行小字，别把脚边的星河压暗 */
 body[data-scene=landing][data-covering] #hud::after{opacity:.8}
+body[data-scene=landing] :is(#when,#tools button){transition:color .8s,text-shadow .8s}
+body[data-scene=landing][data-covering] :is(#when,#tools button){color:var(--ivory);text-shadow:0 0 16px rgba(2,4,9,.8),0 0 4px rgba(2,4,9,.6)} /* 片子头几秒天还亮着，字要压得住 */
 
 #corner{position:absolute;left:var(--edge);top:clamp(22px,4.4vh,48px)}
 #clock{font-size:56px;line-height:1;letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums;animation:arrive .8s ease-out backwards}

@@ -26,6 +26,8 @@ notes/
 *.MP4
 *.mov
 *.MOV
+# 封面那段延时摄影例外：Aaron 自己拍的，同意公开
+!src/travelkb/web/static/cover.mp4
 
 # Aaron 自己拍的照片：仓库是公开的，默认不进 git
 photos/

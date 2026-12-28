@@ -22,13 +22,15 @@ ASK = """
 import {makeCover} from './cover.js';
 const [steps, long] = JSON.parse(process.argv[2]);
 const heard = {}, timers = [];
-const log = {begun: [], moves: [], plays: 0, pauses: 0};
+const log = {begun: [], moves: [], plays: 0, pauses: 0, dropped: []};
 const video = {
   ...{duration: long, currentTime: 0, paused: true, seeking: false},
   style: {setProperty() {}},
   addEventListener: (name, f) => (heard[name] ??= []).push(f),
   play() { this.paused = false; log.plays++; return Promise.resolve(); },
   pause() { this.paused = true; log.pauses++; },
+  removeAttribute: name => log.dropped.push(name),
+  load: () => log.dropped.push('load'),
   animate(frames, how) {
     log.moves.push({frames, ...how});
     return {finished: new Promise(() => {})};
@@ -117,6 +119,14 @@ def test_a_film_that_will_not_play_keeps_nobody_waiting(cover):
     assert len(broken["begun"]) == len(stuck["begun"]) == 1
     assert not broken["seen"][-1]["holds"]
     assert not stuck["seen"][-1]["holds"]
+
+
+def test_a_film_that_never_started_stops_downloading(cover):
+    # 没放成的，就别在后台接着下载了，网速留给后面的照片。放起来过的留着，钟心里还要用
+    late = cover(["start", None], ["wait", 4])
+    watched = cover(*WATCHED)
+    assert late["dropped"] == ["src", "load"]
+    assert watched["dropped"] == []
 
 
 def test_a_film_that_falls_behind_gives_way(cover):

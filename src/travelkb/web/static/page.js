@@ -281,6 +281,7 @@ let covering = false; // 片子正占着画面，三维先歇着
 // tick：左上角那块时间牌换一次
 function raiseCover(tick) {
   if (!('cover' in document.body.dataset) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (navigator.connection?.saveData) return; // 开着省流量，就不下载片子了
   const film = $('city');
   const lay = () => film.style.setProperty('--room', roomLeft());
   cover = makeCover(film, seconds => {
@@ -288,7 +289,7 @@ function raiseCover(tick) {
     player.begin(FADE - seconds); // 片子淡得快，开场就亮得快
     tick();
   });
-  film.src = '/cover';
+  film.src = document.body.dataset.cover || '/cover'; // 没写网址的，是放在 photos/ 里的那段
   lay();
   addEventListener('resize', lay);
   // 点一下画面，不看了，直接去开场
