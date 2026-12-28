@@ -68,6 +68,24 @@
 
 声音默认关着。画面里每样东西代表什么、怎么做的，见 `docs/SHOW.md`。
 
+## 放到网上
+
+放在 Vercel 上，别人打开网址就能用。规则、数据、画面和本机是同一套，抄表格和出主意换成 DeepSeek。
+
+1. 在 [vercel.com](https://vercel.com) 选 Add New、Project，导入这个仓库。Environment Variables 里填 `DEEPSEEK_API_KEY`，然后 Deploy
+2. 第一次部署的是 `main`，上面还没有代码，打开是空的。到 Settings、Environments、Production，把 Branch Tracking 换成开发分支，
+   再到 Deployments 里重新部署一次。以后每次推送都会自己更新
+3. 到 Settings、Domains 绑一个自己的域名，照它说的加一条解析。不绑的话，`vercel.app` 的网址在大陆基本打不开
+
+要知道的几件事：
+
+- 花钱的上限是 DeepSeek 账户里存了多少，用完了网站会说「模型这会儿没法用」，样例照样能看
+- 一个人一分钟最多请模型 8 次、一天 40 次，行程最多 4000 个字
+- 访客贴的行程会发给 DeepSeek，网站自己不保存，也不写进日志
+- 模型改了名，在环境变量里加一条 `DEEPSEEK_MODEL`，不用改代码
+
+代码在 `api/index.py`（入口）、`vercel.json`（打包和地址）、`src/travelkb/web/online.py`（线上才有的规矩）。
+
 ## 去哪找东西
 
 | 内容 | 位置 |

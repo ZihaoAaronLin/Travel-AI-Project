@@ -8,9 +8,10 @@ dependencies = [
     "pydantic>=2",
     "pyyaml",
     "python-dateutil",
-    # 本机网页用。MCP SDK 本来就带着这两个，写出来是因为我们直接用到了
+    # 网页的后台用。MCP SDK 本来就带着这几个，写出来是因为我们直接用到了
     "starlette",
     "uvicorn",
+    "jsonschema",
 ]
 
 [project.scripts]

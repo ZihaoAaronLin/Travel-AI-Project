@@ -20,7 +20,9 @@ def _what(entry: dict, names: dict[str, str]) -> str:
     asked, got = entry["input"], entry["output"]
     match entry["tool"]:
         case "extract":
-            return f"把行程抄成表格，抄出 {sum(len(d['stops']) for d in got['days'])} 站"
+            count = sum(len(day["stops"]) for day in got["days"])
+            beforehand = "（样例，事先抄好的）" if entry.get("ready") else ""
+            return f"把行程抄成表格，抄出 {count} 站{beforehand}"
         case "resolve_poi":
             count = len(got["candidates"])
             found = {"MATCH": "认出来了", "NOT_FOUND": "没收录"}.get(

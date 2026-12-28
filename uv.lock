@@ -817,6 +817,7 @@ name = "travel-kb"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "jsonschema" },
     { name = "mcp", extra = ["cli"] },
     { name = "pydantic" },
     { name = "python-dateutil" },
@@ -834,6 +835,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "jsonschema" },
     { name = "mcp", extras = ["cli"], specifier = ">=2.2,<3" },
     { name = "pydantic", specifier = ">=2" },
     { name = "python-dateutil" },

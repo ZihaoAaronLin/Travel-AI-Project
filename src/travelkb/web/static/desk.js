@@ -1,5 +1,8 @@
 // 贴行程的那块地方：输入框、状态那行字、和后台说话。时刻表和画面两种样子共用这一块。
 import {$} from './dom.js';
+import {talk} from './talk.js';
+
+const online = 'online' in document.body.dataset; // 放在网上的那一份，见 vercel.json
 
 export function say(message, bad = false) {
   $('status').textContent = message;
@@ -18,17 +21,11 @@ export async function ask(path, body, doing, tick) {
   const timer = setInterval(beat, 250);
   $('bar').hidden = false;
   try {
-    const response = await fetch(path, {
-      method: 'POST',
-      headers: {'content-type': 'application/json'},
-      body: JSON.stringify(body),
-    });
-    const answer = await response.json();
-    if (!response.ok) throw new Error(answer.error);
+    const answer = await talk(path, body, online);
     say('');
     return answer;
   } catch (error) {
-    say(error instanceof TypeError ? '连不上后台：终端里的程序可能已经关了' : error.message, true);
+    say(error.message, true);
     return null;
   } finally {
     clearInterval(timer);
@@ -78,13 +75,17 @@ export function setUpDesk(start) {
     editing(true);
     $('text').focus();
   });
+  // 一打开就去拿样例：点的时候不用等，也顺便把线上睡着的后台叫醒，等会儿核验就快
+  const getSample = () => talk('/api/sample', null, online);
+  const sample = getSample();
+  sample.catch(() => {}); // 没拿到先不管，点的时候再拿一次
   $('sample').addEventListener('click', async () => {
     try {
-      $('text').value = (await (await fetch('/api/sample')).json()).text;
+      $('text').value = (await sample.catch(getSample)).text;
       remember();
       say('');
-    } catch {
-      say('连不上后台：终端里的程序可能已经关了', true);
+    } catch (error) {
+      say(error.message, true);
     }
   });
 }

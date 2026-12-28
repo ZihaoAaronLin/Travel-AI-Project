@@ -11,6 +11,10 @@ __pycache__/
 # eval/run.py 按日期生成的 MCP 配置，含本机绝对路径
 eval/groups/mcp*.json
 
+# Vercel 打包时生成的
+.vercel/
+public/
+
 # macOS
 .DS_Store
 

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "mkdir -p public && cp -r src/travelkb/web/static public/ && sed 's/<body /<body data-online /' src/travelkb/web/index.html > public/index.html",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 180,
+      "excludeFiles": "{.claude,eval,notes,public,scripts,src/travelkb/web/static,tests}/**"
+    }
+  },
+  "rewrites": [{"source": "/api/(.*)", "destination": "/api/index"}],
+  "headers": [
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        }
+      ]
+    }
+  ]
+}

@@ -56,6 +56,9 @@ body[data-scene=landing] :is(#desk,#hud){animation:arrive 1.6s .5s ease-out back
 #text::placeholder{color:var(--dim)}
 #status{min-height:1.85em}
 #desk #status.bad{color:var(--alarm)}
+#online{display:none;font-size:13px;line-height:1.8;letter-spacing:.02em}
+body[data-online]:not([data-done]) #online{display:block} /* 只有放在网上的那一份才有这两句 */
+#online span{display:inline-block} /* 一句一行，不从中间断开 */
 #bar{height:1px;background:var(--gold);transform-origin:left;animation:wait 1.6s ease-in-out infinite}
 @keyframes wait{0%{transform:scaleX(0)}60%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
 body:is([data-scene=landing],[data-scene=reading]) #desk{position:fixed;z-index:2;right:var(--edge);top:50%;transform:translateY(-50%);width:min(430px,calc(100vw - 48px));max-height:calc(100vh - 48px)}

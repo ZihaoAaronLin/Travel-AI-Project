@@ -13,7 +13,7 @@ import {makeHud} from './hud.js';
 import {moonOn} from './moon.js';
 import {makeVista} from './vista.js';
 
-let audit = null; // 后台给的这一份核验
+let audit = null; // 后台给的这一份核验。放在网上时后台什么都不记，它写在 audit.ticket 上，每次带回去；本机没有这一项
 let view = 'before'; // before：原来的；after：改过的
 let busy = false; // 正在等后台
 let player = null; // 没有就是这台机器画不了三维
@@ -91,7 +91,7 @@ async function choose(key, poi_id, index = 0) {
     hud.ask(null);
   }
   const [answer] = await Promise.all([
-    call(`/api/audits/${audit.id}/choices`, {key, poi_id}, '正在重新核'),
+    call(`/api/audits/${audit.id}/choices`, {key, poi_id, ticket: audit.ticket}, '正在重新核'),
     from === 'film' && wait(950),
   ]);
   if (!answer) {
@@ -111,7 +111,7 @@ async function improve() {
   const filming = scene() === 'hall';
   trouble = null;
   const arrived = filming && thinking();
-  const answer = await call(`/api/audits/${audit.id}/improve`, {}, '模型正在想怎么改，最多试 3 轮');
+  const answer = await call(`/api/audits/${audit.id}/improve`, {ticket: audit.ticket}, '模型正在想怎么改，最多试 3 轮'); // prettier-ignore
   await arrived; // 模型答得再快，也等镜头进了钟楼再往下演
   if (!answer) {
     trouble = $('status').textContent;

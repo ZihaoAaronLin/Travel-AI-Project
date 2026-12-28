@@ -1,0 +1,24 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "date": "2027-01-01",
+      "weekday": "SAT",
+      "stops": [
+        {"name": "沃伊达奇城堡城门塔", "city": "Budapest", "arrive": "10:00", "leave": "11:00"},
+        {"name": "渔人堡", "city": "Budapest", "arrive": "14:00", "leave": null}
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2027-01-02",
+      "weekday": null,
+      "stops": [
+        {"name": "抹大拉的马利亚塔", "city": "Budapest", "arrive": "14:00", "leave": "15:00"},
+        {"name": "沃伊达奇城堡使徒塔", "city": "Budapest", "arrive": "16:30", "leave": "17:00"},
+        {"name": "盖勒特山", "city": "Budapest", "arrive": "18:00", "leave": null}
+      ]
+    }
+  ],
+  "skipped": ["晚上 多瑙河游船"]
+}
